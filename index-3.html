@@ -1,0 +1,2740 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>デスク・スマートキオスク (16:9)</title>
+<style>
+:root {
+  --anim-scale: 0.70;
+  --anim-dur: 0.30s;
+  --anim-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dyn-sx: 0px;
+  --dyn-sy: 12px;
+  --dyn-blur: 32px;
+  --dyn-salpha: 0.40;
+  --timer-temp-col: var(--text);
+  --bg: #03060f;
+  --glass-hi: rgba(255, 255, 255, 0.18);
+  --border-sub: rgba(255, 255, 255, 0.25);
+  --border-hi: rgba(255, 255, 255, 0.94);
+  --text: #f8fafc;
+  --muted: #cbd5e1;
+  --inv-bg: #ffffff;
+  --inv-text: #0a0a0a;
+  --inp-bg: rgba(255, 255, 255, 0.08);
+  --ring: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 12px 32px rgba(0, 0, 0, 0.48);
+  color-scheme: dark;
+}
+body.light {
+  --bg: #7dd3fc;
+  --glass-hi: rgba(255, 255, 255, 0.88);
+  --border-sub: rgba(15, 23, 42, 0.18);
+  --border-hi: rgba(15, 23, 42, 0.88);
+  --text: #0f172a;
+  --muted: #334155;
+  --inv-bg: #0f172a;
+  --inv-text: #ffffff;
+  --inp-bg: rgba(255, 255, 255, 0.72);
+  --ring: 0 0 0 2px rgba(15, 23, 42, 0.85), 0 12px 28px rgba(0, 0, 0, 0.18);
+  color-scheme: light;
+}
+body.anim-off *, body.anim-off *::before, body.anim-off *::after {
+  transition-duration: 0s !important;
+  animation: none !important;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { width: 100%; height: 100dvh; overflow: hidden; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif;
+  background: var(--bg); color: var(--text); user-select: none;
+  transition: color calc(0.3s * var(--anim-scale)) ease;
+}
+
+.bg-decor { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.bg-layer {
+  position: absolute; inset: 0; pointer-events: none;
+  transition: opacity var(--anim-dur) var(--anim-ease), background 1.2s ease;
+}
+.bg-school { background: linear-gradient(135deg, #0b1936 0%, #07132c 52%, #03060f 100%); opacity: 1; }
+.bg-sanaru { background: linear-gradient(135deg, #3b0712 0%, #26060e 52%, #140307 100%); opacity: 0; }
+.bg-timer  { background: linear-gradient(135deg, #1e293b 0%, #0f172a 55%, #070b12 100%); opacity: 0; }
+
+body[data-tod="morning"].light .bg-school { background: linear-gradient(135deg, #bae6fd 0%, #a5f3fc 48%, #fde68a 100%); }
+body[data-tod="morning"].light .bg-sanaru { background: linear-gradient(135deg, #fecdd3 0%, #fbcfe8 50%, #fde68a 100%); }
+body[data-tod="morning"].light .bg-timer  { background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 55%, #e2e8f0 100%); }
+
+body[data-tod="day"].light .bg-school { background: linear-gradient(135deg, #bae6fd 0%, #7dd3fc 50%, #60a5fa 100%); }
+body[data-tod="day"].light .bg-sanaru { background: linear-gradient(135deg, #fecdd3 0%, #fda4af 50%, #fb7185 100%); }
+body[data-tod="day"].light .bg-timer  { background: linear-gradient(135deg, #cbd5e1 0%, #94a3b8 55%, #cbd5e1 100%); }
+
+body[data-tod="evening"].light .bg-school { background: linear-gradient(135deg, #fdba74 0%, #fda4af 50%, #c4b5fd 100%); }
+body[data-tod="evening"].light .bg-sanaru { background: linear-gradient(135deg, #fda4af 0%, #fb7185 52%, #f43f5e 100%); }
+body[data-tod="evening"].light .bg-timer  { background: linear-gradient(135deg, #d6d3d1 0%, #a8a29e 55%, #cbd5e1 100%); }
+
+body[data-tod="evening"]:not(.light) .bg-school { background: linear-gradient(135deg, #1e1b4b 0%, #311036 52%, #0f172a 100%); }
+body[data-tod="evening"]:not(.light) .bg-sanaru { background: linear-gradient(135deg, #4c0519 0%, #3b0712 52%, #1a050a 100%); }
+
+.bg-orb { position: absolute; border-radius: 50%; filter: blur(75px); pointer-events: none; transition: background 1.2s ease; }
+.orb-b1 { width: 45vw; height: 45vw; top: -14vw; left: -8vw; background: radial-gradient(circle, rgba(29,78,216,0.48) 0%, transparent 72%); }
+.orb-b2 { width: 42vw; height: 42vw; bottom: -12vw; right: 10vw; background: radial-gradient(circle, rgba(14,165,233,0.34) 0%, transparent 72%); }
+.orb-r1 { width: 45vw; height: 45vw; top: -14vw; right: -8vw; background: radial-gradient(circle, rgba(225,29,72,0.44) 0%, transparent 72%); }
+.orb-r2 { width: 42vw; height: 42vw; bottom: -12vw; left: 10vw; background: radial-gradient(circle, rgba(190,18,60,0.36) 0%, transparent 72%); }
+.orb-t1 { width: 44vw; height: 44vw; top: -12vw; left: 20vw; background: radial-gradient(circle, rgba(148,163,184,0.28) 0%, transparent 72%); }
+.orb-t2 { width: 38vw; height: 38vw; bottom: -12vw; right: 12vw; background: radial-gradient(circle, rgba(100,116,139,0.24) 0%, transparent 72%); }
+body.light .orb-b1 { background: radial-gradient(circle, rgba(255,255,255,0.52) 0%, transparent 72%); }
+body.light .orb-b2 { background: radial-gradient(circle, rgba(37,99,235,0.26) 0%, transparent 72%); }
+body.light .orb-r1 { background: radial-gradient(circle, rgba(255,255,255,0.46) 0%, transparent 72%); }
+body.light .orb-r2 { background: radial-gradient(circle, rgba(225,29,72,0.22) 0%, transparent 72%); }
+body.light .orb-t1 { background: radial-gradient(circle, rgba(255,255,255,0.62) 0%, transparent 72%); }
+body.light .orb-t2 { background: radial-gradient(circle, rgba(71,85,105,0.22) 0%, transparent 72%); }
+
+.glass {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px) saturate(145%); -webkit-backdrop-filter: blur(16px) saturate(145%);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  border-top-color: rgba(255, 255, 255, 0.5); border-left-color: rgba(255, 255, 255, 0.35);
+  box-shadow: var(--dyn-sx) var(--dyn-sy) var(--dyn-blur) rgba(0, 0, 0, var(--dyn-salpha)), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  border-radius: 22px;
+  transition: transform calc(0.2s * var(--anim-scale)) var(--anim-ease), box-shadow calc(0.22s * var(--anim-scale)) ease, background calc(0.22s * var(--anim-scale)) ease;
+}
+body.light .glass {
+  background: rgba(255, 255, 255, 0.65);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: var(--dyn-sx) var(--dyn-sy) var(--dyn-blur) rgba(0, 0, 0, calc(var(--dyn-salpha) * 0.45)), inset 0 1px 1px rgba(255, 255, 255, 0.92);
+}
+.tile:hover, .tile.focused { box-shadow: var(--ring); }
+.tile:active { transform: scale(calc(1 - 0.02 * var(--anim-scale))); }
+
+.shimmer-host { position: relative; overflow: hidden; }
+@keyframes shimmerSweep {
+  0%   { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+  30%  { opacity: calc(0.55 * var(--anim-scale)); }
+  100% { transform: translateX(250%) skewX(-22deg); opacity: 0; }
+}
+.shimmer-host::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.48), transparent);
+  pointer-events: none; opacity: 0; transform: translateX(-140%) skewX(-22deg);
+}
+body.light .shimmer-host::after {
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.85), transparent);
+}
+.shimmer-host.do-shimmer::after {
+  animation: shimmerSweep calc(0.55s * var(--anim-scale)) var(--anim-ease) forwards;
+}
+
+@keyframes staggerRise {
+  0%   { opacity: 0; transform: translateY(calc(10px * var(--anim-scale))); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.stagger-go {
+  animation: staggerRise calc(0.36s * var(--anim-scale)) var(--anim-ease) both;
+  animation-delay: calc(var(--st-i, 0) * 0.04s * var(--anim-scale));
+}
+
+button, input, select { font-family: inherit; color: inherit; outline: none; }
+button {
+  background: rgba(255, 255, 255, 0.1); border: 1.5px solid var(--border-sub); border-radius: 14px;
+  cursor: pointer; position: relative; overflow: hidden;
+  box-shadow: calc(var(--dyn-sx) * 0.35) calc(var(--dyn-sy) * 0.35) calc(var(--dyn-blur) * 0.45) rgba(0, 0, 0, calc(var(--dyn-salpha) * 0.5));
+  transition: transform calc(0.18s * var(--anim-scale)) var(--anim-ease), background calc(0.18s * var(--anim-scale)) ease, border-color calc(0.18s * var(--anim-scale)) ease, box-shadow calc(0.18s * var(--anim-scale)) ease, color calc(0.2s * var(--anim-scale)) ease;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+body.light button { background: rgba(255, 255, 255, 0.72); }
+button:active { transform: scale(calc(1 - 0.03 * var(--anim-scale))) !important; }
+button:hover { background: var(--glass-hi); }
+svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+#ripple-layer { position: fixed; inset: 0; z-index: 99990; pointer-events: none; overflow: hidden; }
+@keyframes rippleSpread {
+  0%   { transform: translate(-50%, -50%) scale(0.15); opacity: calc(0.32 * var(--anim-scale)); }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+.ripple-fx {
+  position: absolute; width: 96px; height: 96px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.12) 55%, transparent 72%);
+  animation: rippleSpread calc(0.45s * var(--anim-scale)) var(--anim-ease) forwards;
+}
+body.light .ripple-fx {
+  background: radial-gradient(circle, rgba(15,23,42,0.18) 0%, rgba(255,255,255,0.45) 55%, transparent 72%);
+}
+
+#fx-canvas {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh;
+  z-index: 90000; pointer-events: none; opacity: 0;
+  transition: opacity 1.2s ease;
+}
+#fx-canvas.active { opacity: 1; }
+
+.app {
+  width: 100vw; height: 100dvh; padding: clamp(10px, 1.4vh, 16px) clamp(12px, 1.6vw, 22px);
+  display: flex; flex-direction: column; gap: clamp(10px, 1.4vh, 14px); overflow: hidden;
+}
+
+.main-hdr {
+  position: relative; flex-shrink: 0; padding: clamp(10px, 1.3vh, 14px) clamp(16px, 2vw, 24px);
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; border-radius: 24px;
+}
+.gtv-nav {
+  justify-self: start; position: relative; display: inline-flex; align-items: center; padding: 4px;
+  border-radius: 999px; background: var(--inp-bg); border: 1.5px solid var(--border-sub);
+}
+.nav-pill-bg {
+  position: absolute; top: 4px; left: 4px; height: calc(100% - 8px); border-radius: 999px;
+  background: var(--inv-bg); box-shadow: 0 3px 14px rgba(0, 0, 0, 0.24);
+  transition: transform var(--anim-dur) var(--anim-ease), width var(--anim-dur) var(--anim-ease);
+  pointer-events: none; z-index: 0;
+}
+.pill-tab {
+  position: relative; z-index: 1; padding: clamp(9px, 1.2vh, 12px) clamp(18px, 2.2vw, 28px); border-radius: 999px;
+  border: 1px solid transparent; background: transparent !important;
+  font-size: clamp(1.15rem, 1.6vw, 1.34rem); font-weight: 800; color: var(--muted); white-space: nowrap;
+}
+.pill-tab.active { color: var(--inv-text); }
+.edit-hdr-title { justify-self: start; font-size: clamp(1.2rem, 1.8vw, 1.45rem); font-weight: 800; padding-left: 4px; white-space: nowrap; }
+
+.hdr-clock-box { justify-self: center; display: flex; align-items: baseline; gap: 14px; white-space: nowrap; }
+.hdr-time-wrap { display: inline-flex; align-items: baseline; }
+.hdr-time { font-size: clamp(3.8rem, 5.4vw, 4.6rem); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -2px; line-height: 0.92; }
+.hdr-sec { font-size: clamp(1.2rem, 1.8vw, 1.5rem); color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 4px; }
+.hdr-date { font-size: clamp(1.2rem, 1.8vw, 1.45rem); color: var(--muted); font-weight: 700; }
+
+.hdr-btns { justify-self: end; display: flex; align-items: center; gap: 10px; }
+.hdr-circle-btn { width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; }
+.hdr-circle-btn svg { width: 24px; height: 24px; }
+
+.day-gauge-track {
+  position: absolute; left: 24px; right: 24px; bottom: 3px; height: 3.5px;
+  border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden;
+  pointer-events: none;
+}
+body.light .day-gauge-track { background: rgba(15, 23, 42, 0.14); }
+.day-gauge-fill {
+  height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #818cf8, #f43f5e);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+  transition: width 0.6s linear;
+}
+
+.kiosk-viewport { flex: 1; min-height: 0; width: 100%; overflow: hidden; display: flex; flex-direction: column; }
+.kiosk-track {
+  flex: 1; min-height: 0; display: flex; width: 300%; align-items: stretch;
+  transition: transform var(--anim-dur) var(--anim-ease); will-change: transform;
+}
+.panel {
+  width: 33.333333%; height: 100%; flex-shrink: 0; min-width: 0; min-height: 0;
+  padding: 3px; display: flex; flex-direction: column; gap: 12px;
+}
+
+.school-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; align-items: stretch; }
+.school-split.has-imgs { grid-template-columns: 1.4fr 0.6fr; }
+.tt-pair {
+  height: 100%; min-height: 0; display: grid;
+  grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: clamp(10px, 1.3vh, 14px); align-items: stretch;
+}
+.tt-card { height: 100%; padding: clamp(10px, 1.4vh, 16px) clamp(14px, 1.6vw, 22px); display: flex; flex-direction: column; gap: clamp(6px, 1vh, 10px); min-width: 0; }
+.tt-head { flex-shrink: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 1.5px solid var(--border-sub); }
+.tt-title { font-size: clamp(1.25rem, 2.2vw, 1.55rem); font-weight: 800; white-space: nowrap; }
+.tt-subdate { font-size: clamp(1rem, 1.5vw, 1.2rem); color: var(--muted); white-space: nowrap; font-weight: 700; }
+.tt-list {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr);
+  grid-auto-flow: column; gap: clamp(6px, 1vh, 10px);
+}
+.tt-row {
+  min-height: 0; display: flex; align-items: center; gap: clamp(12px, 1.4vw, 18px);
+  padding: 6px clamp(12px, 1.5vw, 18px); border-radius: 15px; border: 1.5px solid var(--border-sub);
+  border-left: 5px solid var(--sub-d, var(--border-sub)); background: var(--inp-bg); min-width: 0;
+}
+.tt-row.is-holiday { grid-column: 1 / -1; grid-row: 1 / -1; justify-content: center; text-align: center; border-left-width: 1.5px; }
+body.light .tt-row { border-left-color: var(--sub-l, var(--border-sub)); }
+.tt-num {
+  width: clamp(32px, 4.4vh, 44px); height: clamp(32px, 4.4vh, 44px); border-radius: 11px;
+  border: 1.5px solid var(--sub-d, var(--border-sub)); background: var(--glass-hi);
+  color: var(--sub-d, var(--text)); font-size: clamp(1.05rem, 2.1vh, 1.3rem); font-weight: 800;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+body.light .tt-num { border-color: var(--sub-l, var(--border-sub)); color: var(--sub-l, var(--text)); }
+.tt-name {
+  font-size: clamp(1.3rem, 3vh, 1.65rem); font-weight: 800; letter-spacing: 0.04em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--sub-d, var(--text));
+}
+body.light .tt-name { color: var(--sub-l, var(--text)); }
+.tt-empty { color: var(--muted) !important; font-weight: 500; font-size: clamp(1.05rem, 2.2vh, 1.25rem); white-space: normal; }
+
+.holiday-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.holiday-banner {
+  flex-shrink: 0; padding: clamp(12px, 1.6vh, 16px) 22px;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+}
+.holiday-badge-wrap { display: flex; align-items: center; gap: 14px; }
+.holiday-pill {
+  padding: 7px 18px; border-radius: 999px; font-size: clamp(1.15rem, 2.2vh, 1.4rem); font-weight: 800;
+  background: var(--inv-bg); color: var(--inv-text); letter-spacing: 0.04em;
+}
+.holiday-meta { font-size: clamp(1rem, 1.9vh, 1.2rem); color: var(--muted); font-weight: 700; }
+.holiday-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 14px; align-items: stretch; }
+.holiday-img-empty {
+  height: 100%; border-radius: 16px; border: 1.5px dashed var(--border-sub); background: var(--inp-bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: var(--muted); font-size: 1.05rem; font-weight: 600; text-align: center; padding: 24px;
+}
+
+.school-img-col {
+  height: 100%; min-height: 0; overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.school-img-col::-webkit-scrollbar { display: none; }
+.school-img-col:empty { display: none; }
+
+.sanaru-layout {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 14px; align-items: stretch;
+}
+.sanaru-layout.has-imgs { grid-template-columns: 1.35fr 0.65fr; }
+.hw-card {
+  height: 100%; min-height: 0; padding: clamp(16px, 2.2vh, 24px);
+  display: flex; flex-direction: column; gap: 14px; overflow: hidden;
+}
+.hw-grid {
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; align-content: start;
+}
+.hw-grid::-webkit-scrollbar { display: none; }
+.hw-item {
+  display: flex; align-items: center; gap: 14px; padding: clamp(16px, 2.2vh, 22px) clamp(16px, 2vw, 22px);
+  border-radius: 16px; border: 1.5px solid var(--border-sub); cursor: pointer;
+  background: var(--inp-bg);
+  transition: transform calc(0.18s * var(--anim-scale)) var(--anim-ease), border-color calc(0.18s * var(--anim-scale)), opacity calc(0.2s * var(--anim-scale));
+  min-width: 0;
+}
+.hw-item:hover { border-color: var(--border-hi); }
+.hw-item:active { transform: scale(calc(1 - 0.03 * var(--anim-scale))) !important; }
+.hw-item.done { opacity: 0.44; text-decoration: line-through; }
+.hw-tag {
+  min-width: 44px; text-align: center; padding: 6px 12px; border-radius: 10px;
+  font-size: clamp(1rem, 1.8vh, 1.18rem); font-weight: 800; flex-shrink: 0;
+  border: 1.5px solid var(--sub-d, var(--border-sub)); color: var(--sub-d, var(--text)); background: var(--glass-hi);
+}
+body.light .hw-tag { border-color: var(--sub-l, var(--border-sub)); color: var(--sub-l, var(--text)); }
+.hw-txt { flex: 1; font-weight: 700; font-size: clamp(1.3rem, 2.5vh, 1.52rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hw-stat { font-size: clamp(0.92rem, 1.6vh, 1.08rem); color: var(--muted); font-weight: 700; flex-shrink: 0; }
+
+.img-card { cursor: pointer; padding: 12px; display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+.img-thumb { width: 100%; height: clamp(130px, 24vh, 200px); object-fit: cover; border-radius: 13px; border: 1.5px solid var(--border-sub); display: block; }
+.img-cap { font-size: 1.05rem; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.img-cap span { font-size: 0.84rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+
+.timer-layout {
+  flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.1fr; gap: 16px; align-items: stretch;
+}
+.timer-left, .timer-right {
+  height: 100%; min-height: 0; padding: clamp(14px, 2.4vh, 26px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(14px, 2.2vh, 22px);
+}
+.ring-box {
+  position: relative; width: clamp(280px, 52vh, 360px); height: clamp(280px, 52vh, 360px);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+@keyframes ringAuraBreath {
+  0%, 100% { opacity: calc(0.18 * var(--anim-scale)); box-shadow: 0 0 calc(12px * var(--anim-scale)) rgba(255, 255, 255, 0.16); }
+  50%      { opacity: calc(0.75 * var(--anim-scale)); box-shadow: 0 0 calc(32px * var(--anim-scale)) rgba(255, 255, 255, 0.45); }
+}
+@keyframes ringAuraBreathLight {
+  0%, 100% { opacity: calc(0.2 * var(--anim-scale)); box-shadow: 0 0 calc(10px * var(--anim-scale)) rgba(15, 23, 42, 0.12); }
+  50%      { opacity: calc(0.72 * var(--anim-scale)); box-shadow: 0 0 calc(26px * var(--anim-scale)) rgba(15, 23, 42, 0.28); }
+}
+.ring-aura {
+  position: absolute; inset: 14px; border-radius: 50%; pointer-events: none; opacity: 0;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+}
+body.light .ring-aura { border-color: rgba(15, 23, 42, 0.35); }
+body.timer-running .ring-aura { animation: ringAuraBreath 3.6s ease-in-out infinite; }
+body.light.timer-running .ring-aura { animation: ringAuraBreathLight 3.6s ease-in-out infinite; }
+
+.ring-particles { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity calc(0.4s * var(--anim-scale)) ease; }
+body.timer-running .ring-particles { opacity: var(--anim-scale); }
+@keyframes ptTwinkle {
+  0%, 100% { opacity: 0.15; transform: translate(-50%, -50%) translateY(0px); }
+  50%      { opacity: 0.85; transform: translate(-50%, -50%) translateY(calc(-4px * var(--anim-scale))); }
+}
+.ring-pt {
+  position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #ffffff;
+  box-shadow: 0 0 8px rgba(255,255,255,0.85); pointer-events: none;
+  animation: ptTwinkle 3.2s ease-in-out infinite;
+  animation-delay: var(--pt-d, 0s);
+}
+body.light .ring-pt { background: #0f172a; box-shadow: 0 0 6px rgba(15,23,42,0.45); }
+
+@keyframes ringStrokeGlow { 0%, 100% { opacity: 0.88; } 50% { opacity: 1; } }
+body.timer-running .ring-fg {
+  filter: drop-shadow(0 0 calc(8px * var(--anim-scale)) rgba(255, 255, 255, 0.52));
+  animation: ringStrokeGlow 3.6s ease-in-out infinite;
+}
+body.light.timer-running .ring-fg {
+  filter: drop-shadow(0 0 calc(6px * var(--anim-scale)) rgba(15, 23, 42, 0.24));
+}
+
+.ring-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.ring-bg { stroke: var(--border-sub); stroke-width: 9; }
+.ring-fg {
+  stroke: var(--timer-temp-col); stroke-width: 9; stroke-linecap: round;
+  transition: stroke-dashoffset calc(0.35s * var(--anim-scale)) linear, stroke 0.6s ease;
+}
+.timer-disp {
+  position: relative; z-index: 1; max-width: 78%; text-align: center;
+  font-size: clamp(3rem, 7.6vh, 4.4rem); font-weight: 200; font-variant-numeric: tabular-nums;
+  line-height: 1; letter-spacing: -1px;
+}
+.timer-disp.is-long { font-size: clamp(2.4rem, 6vh, 3.4rem); }
+.timer-sub-lbl { font-size: 1.05rem; color: var(--muted); letter-spacing: 0.14em; font-weight: 700; }
+
+.ctrl-group { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.ctrl-lbl { font-size: 0.98rem; color: var(--muted); font-weight: 700; letter-spacing: 0.05em; }
+.btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.btn-grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+.timer-right button { padding: clamp(14px, 2.2vh, 20px) 12px; font-size: clamp(1.15rem, 2.2vh, 1.45rem); font-weight: 800; border-radius: 16px; white-space: nowrap; }
+.btn-inv { background: var(--inv-bg) !important; color: var(--inv-text) !important; border-color: var(--inv-bg) !important; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); }
+.btn-inv:hover { opacity: 0.9; }
+
+.study-total-box {
+  width: 100%; max-width: 520px; padding: clamp(12px, 1.8vh, 16px) 20px;
+  border-radius: 16px; border: 1.5px solid var(--border-sub); background: var(--inp-bg);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.study-total-val { font-size: clamp(1.25rem, 2.4vh, 1.55rem); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.sec-title { font-size: clamp(1.15rem, 2vh, 1.4rem); font-weight: 800; color: var(--muted); letter-spacing: 0.04em; border-left: 4px solid var(--text); padding-left: 10px; }
+
+#qp-backdrop {
+  position: fixed; inset: 0; z-index: 8000; background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity var(--anim-dur) var(--anim-ease), visibility var(--anim-dur) ease;
+}
+#qp-backdrop.active { opacity: 1; visibility: visible; pointer-events: auto; }
+#quick-panel {
+  position: fixed; top: 14px; right: 14px; width: min(440px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px); overflow-y: auto; z-index: 8100;
+  padding: 22px; display: flex; flex-direction: column; gap: 14px; border-radius: 28px;
+  backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%);
+  transform: translateX(calc(100% + 34px));
+  transition: transform var(--anim-dur) var(--anim-ease);
+}
+#quick-panel.active { transform: translateX(0); }
+
+.qp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qp-date { font-size: 1.05rem; color: var(--muted); font-weight: 700; }
+.qp-time { font-size: 1.85rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.qp-top-actions { display: flex; align-items: center; gap: 8px; }
+
+.qs-vol-row {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
+  border-radius: 18px; border: 1.5px solid var(--border-sub); background: var(--inp-bg);
+}
+.qs-vol-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.94rem; font-weight: 700; }
+.qs-vol-slider {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 10px;
+  border-radius: 999px; background: var(--border-sub); cursor: pointer; outline: none;
+}
+.qs-vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--inv-bg); border: 2px solid var(--border-hi); box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer;
+}
+.qs-vol-slider::-moz-range-thumb {
+  width: 24px; height: 24px; border-radius: 50%; background: var(--inv-bg);
+  border: 2px solid var(--border-hi); box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer;
+}
+
+.qs-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.qs-tile {
+  display: flex; align-items: center; gap: 12px; padding: 16px 14px;
+  border-radius: 18px; border: 1.5px solid var(--border-sub); background: var(--inp-bg);
+  min-width: 0; cursor: pointer;
+  transition: background calc(0.18s * var(--anim-scale)), transform calc(0.18s * var(--anim-scale)) var(--anim-ease);
+}
+.qs-tile:hover { background: var(--glass-hi); }
+.qs-tile:active { transform: scale(calc(1 - 0.03 * var(--anim-scale))) !important; }
+.qs-ico { width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid var(--border-sub); background: var(--glass-hi); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.qs-ico svg { width: 21px; height: 21px; }
+.qs-txt { display: flex; flex-direction: column; min-width: 0; gap: 3px; flex: 1; }
+.qs-title { font-size: 1.02rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qs-sub { font-size: 0.9rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+
+.qs-weather-tile {
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+}
+body.light .qs-weather-tile {
+  border: 2px solid rgba(15, 23, 42, 0.35);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.1);
+}
+.qs-weather-tile .qs-ico {
+  width: 52px; height: 52px; border-width: 2px;
+}
+.qs-weather-tile .qs-ico svg {
+  width: 30px; height: 30px;
+}
+.qs-w-cur-line {
+  font-size: 1.4rem; font-weight: 900; line-height: 1.15;
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--text);
+}
+.qs-w-sub-line {
+  font-size: 0.84rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--muted);
+}
+.qs-w-tap-hint {
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em;
+  opacity: 0.85; margin-top: 1px;
+}
+
+.notif-wrap { position: relative; padding-bottom: 8px; }
+.notif-card { position: relative; z-index: 2; display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border-radius: 20px; border: 1.5px solid var(--border-sub); background: var(--inp-bg); }
+.notif-card svg { width: 22px; height: 22px; margin-top: 2px; }
+.notif-back { position: absolute; left: 14px; right: 14px; bottom: 0; height: 15px; z-index: 1; border-radius: 0 0 16px 16px; border: 1.5px solid var(--border-sub); border-top: none; background: rgba(255, 255, 255, 0.06); pointer-events: none; }
+body.light .notif-back { background: rgba(255, 255, 255, 0.48); }
+.notif-label { font-size: 0.88rem; color: var(--muted); font-weight: 700; margin-bottom: 4px; }
+.notif-text { font-size: 1rem; font-weight: 700; color: var(--text); line-height: 1.45; }
+
+#calc-modal {
+  position: fixed; inset: 0; z-index: 94500; background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+#calc-modal.active { display: flex; }
+.calc-win {
+  width: min(340px, calc(100vw - 32px));
+  padding: 18px; display: flex; flex-direction: column; gap: 12px;
+  background: rgba(15, 23, 42, 0.92); border: 2px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+body.light .calc-win {
+  background: rgba(240, 249, 255, 0.95); border: 2px solid rgba(15, 23, 42, 0.35);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+}
+.calc-disp-box {
+  padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--border-sub);
+  background: var(--inp-bg); text-align: right;
+}
+.calc-sub-expr { font-size: 0.85rem; color: var(--muted); min-height: 1.1em; overflow: hidden; }
+.calc-val { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.calc-keys button { padding: 13px 4px; font-size: 1.25rem; font-weight: 800; border-radius: 14px; }
+.calc-op { background: var(--glass-hi); }
+.calc-eq { background: var(--inv-bg) !important; color: var(--inv-text) !important; }
+
+#weather-modal {
+  position: fixed; inset: 0; z-index: 94000; background: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  display: none; align-items: center; justify-content: center; padding: 16px;
+}
+#weather-modal.active { display: flex; }
+.weather-win {
+  width: min(1080px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto;
+  padding: clamp(18px, 2.4vh, 26px); display: flex; flex-direction: column; gap: 16px;
+  background: rgba(11, 19, 38, 0.92);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%);
+}
+body.light .weather-win {
+  background: rgba(240, 249, 255, 0.94);
+  border: 2px solid rgba(15, 23, 42, 0.35);
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+}
+.w-mod-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 2px solid var(--border-sub); padding-bottom: 12px; }
+.w-mod-title { font-size: clamp(1.25rem, 2.2vw, 1.55rem); font-weight: 800; }
+.w-mod-acts { display: flex; gap: 8px; }
+.w-mod-btn { width: 42px; height: 42px; border-radius: 50%; }
+
+.w-cur-box {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  padding: 18px 22px; border-radius: 20px; border: 2px solid var(--border-sub); background: rgba(255, 255, 255, 0.08);
+}
+body.light .w-cur-box { background: rgba(255, 255, 255, 0.85); }
+.w-cur-main { display: flex; align-items: center; gap: 18px; }
+.w-cur-main svg { width: 68px; height: 68px; stroke-width: 2.1; }
+.w-cur-temp { font-size: clamp(3rem, 5.5vw, 4rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.w-cur-desc { font-size: 1.35rem; font-weight: 800; margin-top: 4px; }
+.w-cur-stats { display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)); gap: 10px; flex: 1; min-width: 340px; }
+.w-stat-chip {
+  padding: 12px 14px; border-radius: 16px; border: 2px solid var(--border-sub); background: var(--glass-hi);
+  display: flex; flex-direction: column; gap: 4px;
+}
+body.light .w-stat-chip { background: #ffffff; }
+.w-stat-lbl { display: flex; align-items: center; gap: 6px; font-size: 0.86rem; color: var(--muted); font-weight: 800; }
+.w-stat-lbl svg { width: 17px; height: 17px; }
+.w-stat-val { font-size: 1.3rem; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--text); }
+
+.w-sec-lbl { font-size: 1.05rem; font-weight: 900; color: var(--text); border-left: 4px solid var(--text); padding-left: 10px; }
+.w-hourly-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+.w-hour-card {
+  padding: 14px 6px; border-radius: 18px; border: 2px solid var(--border-sub); background: rgba(255, 255, 255, 0.08);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+}
+body.light .w-hour-card { background: rgba(255, 255, 255, 0.85); }
+.w-hour-card svg { width: 32px; height: 32px; stroke-width: 2.1; }
+.w-h-time { font-size: 0.94rem; font-weight: 800; color: var(--text); }
+.w-h-temp { font-size: 1.35rem; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--text); }
+.w-h-pop { display: inline-flex; align-items: center; gap: 3px; font-size: 0.88rem; font-weight: 800; color: var(--muted); }
+.w-h-pop svg { width: 14px; height: 14px; }
+
+.w-daily-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.w-day-card {
+  padding: 14px 8px; border-radius: 18px; border: 2px solid var(--border-sub); background: rgba(255, 255, 255, 0.08);
+  display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center;
+}
+body.light .w-day-card { background: rgba(255, 255, 255, 0.85); }
+.w-day-card svg { width: 34px; height: 34px; stroke-width: 2.1; }
+.w-d-date { font-size: 0.96rem; font-weight: 900; color: var(--text); }
+.w-d-range { font-size: 1.15rem; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--text); }
+.w-d-min { color: var(--muted); font-weight: 700; font-size: 0.95rem; }
+
+#edit-view {
+  flex: 1; min-height: 0; width: 100%; height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 0 4px 100px; display: flex; flex-direction: column; gap: 14px;
+}
+.edit-sticky-top { position: sticky; top: 0; z-index: 30; padding: 8px 0 4px; }
+.save-btn {
+  padding: 15px 24px; width: 100%; font-size: 1.15rem; font-weight: 800; border-radius: 999px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+}
+.edit-main { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.edit-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.edit-sec { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.anim-box { grid-column: 1 / -1; }
+.anim-status-lbl { font-size: 1.25rem; font-weight: 800; color: var(--text); }
+.anim-slider {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 14px;
+  border-radius: 999px; background: var(--inp-bg); border: 1.5px solid var(--border-sub); cursor: pointer;
+}
+.anim-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--inv-bg); border: 2px solid var(--border-hi); box-shadow: 0 4px 14px rgba(0,0,0,0.3); cursor: pointer;
+}
+.anim-slider::-moz-range-thumb {
+  width: 30px; height: 30px; border-radius: 50%; background: var(--inv-bg);
+  border: 2px solid var(--border-hi); box-shadow: 0 4px 14px rgba(0,0,0,0.3); cursor: pointer;
+}
+.form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.inp { flex: 1; min-width: 130px; padding: 11px 14px; border-radius: 12px; background: var(--inp-bg); border: 1.5px solid var(--border-sub); font-size: 1rem; font-weight: 600; }
+.chk-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; border: 1.5px solid var(--border-sub); background: var(--inp-bg); font-size: 0.96rem; font-weight: 700; cursor: pointer; }
+.chk-row input { width: 20px; height: 20px; flex-shrink: 0; }
+.tt-grid { display: grid; grid-template-columns: 32px repeat(5, 1fr); gap: 6px; text-align: center; font-size: 0.9rem; }
+.tt-ghdr { font-weight: 800; color: var(--muted); padding: 4px 0; }
+.tt-cell { min-height: 44px; padding: 6px 2px; border-radius: 10px; border: 1.5px solid var(--border-sub); background: var(--inp-bg); cursor: pointer; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.tt-cell.sel { border: 2.5px solid var(--border-hi); background: var(--glass-hi); box-shadow: 0 0 14px rgba(255, 255, 255, 0.35); }
+body.light .tt-cell.sel { box-shadow: 0 0 12px rgba(0, 0, 0, 0.22); }
+.kbd { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.kbd button { padding: 12px 4px; font-size: 0.92rem; font-weight: 700; }
+.hw-edit-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1.5px solid var(--border-sub); border-radius: 12px; background: var(--inp-bg); font-size: 1rem; font-weight: 600; }
+.mini-thumb { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; border: 1.5px solid var(--border-sub); flex-shrink: 0; }
+.del-btn { padding: 8px 14px; font-size: 0.9rem; font-weight: 700; flex-shrink: 0; }
+
+#toast {
+  position: fixed; top: 20px; left: 50%; transform: translate(-50%, -14px); z-index: 98000;
+  padding: 14px 26px; font-size: 1.05rem; font-weight: 700; opacity: 0; pointer-events: none;
+  transition: opacity calc(0.28s * var(--anim-scale)) ease, transform calc(0.28s * var(--anim-scale)) var(--anim-ease);
+  max-width: calc(100% - 32px); text-align: center;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+#img-modal {
+  position: fixed; inset: 0; z-index: 95000; background: rgba(0, 0, 0, 0.92);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 14px;
+}
+#img-modal.active { display: flex; }
+.modal-bar { width: 100%; max-width: 960px; display: flex; justify-content: space-between; align-items: center; color: #fff; }
+.modal-bar button { padding: 10px 22px; background: rgba(255,255,255,0.16); color: #fff; border-color: rgba(255,255,255,0.5); font-weight: 700; font-size: 1rem; border-radius: 999px; }
+#modal-img { max-width: 100%; max-height: calc(100vh - 110px); object-fit: contain; border-radius: 14px; }
+
+@keyframes ssFadeIn { from { opacity: 0; } to { opacity: 1; } }
+#screensaver {
+  position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 99999;
+  background: #090d24; color: #ffffff;
+  display: none; opacity: 0; pointer-events: none; cursor: pointer; overflow: hidden;
+}
+#screensaver.active {
+  display: flex; opacity: 1; pointer-events: auto;
+  animation: ssFadeIn calc(0.4s * var(--anim-scale)) ease forwards;
+}
+.ss-bg-grad {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 80% 18%, rgba(244, 63, 94, 0.48) 0%, transparent 52%),
+    radial-gradient(ellipse at 25% 28%, rgba(16, 185, 129, 0.36) 0%, transparent 48%),
+    radial-gradient(circle at 65% 75%, rgba(56, 189, 248, 0.4) 0%, transparent 55%),
+    linear-gradient(135deg, #090d24 0%, #1e1b4b 45%, #3b0764 75%, #4c0519 100%);
+}
+.amb-photo {
+  position: absolute; inset: 0; background-size: cover; background-position: center;
+  pointer-events: none; opacity: 0;
+  transition: opacity calc(1.6s * var(--anim-scale)) ease-in-out;
+}
+.amb-photo.show { opacity: 1; }
+.amb-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.28) 38%, transparent 68%),
+    radial-gradient(ellipse at 0% 100%, rgba(0,0,0,0.55) 0%, transparent 58%);
+}
+.amb-info { position: absolute; left: clamp(24px, 3.5vw, 48px); bottom: clamp(22px, 4vh, 42px); right: 240px; pointer-events: none; display: flex; flex-direction: column; gap: 8px; z-index: 2; }
+.amb-top-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: clamp(1rem, 2.3vh, 1.3rem); font-weight: 500; color: rgba(255,255,255,0.95); text-shadow: 0 2px 14px rgba(0,0,0,0.88); }
+.amb-weather { display: inline-flex; align-items: center; gap: 8px; }
+.amb-weather svg { width: 22px; height: 22px; color: #ffffff; }
+.amb-cd { padding: 4px 14px; border-radius: 999px; background: rgba(0,0,0,0.38); border: 1px solid rgba(255,255,255,0.34); font-size: 0.9em; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.amb-clock-row { display: flex; align-items: baseline; gap: clamp(14px, 2.2vw, 26px); flex-wrap: wrap; }
+.amb-clock { font-size: clamp(3.5rem, 13vh, 6.5rem); font-weight: 200; line-height: 0.92; letter-spacing: -2.5px; font-variant-numeric: tabular-nums; color: #ffffff; text-shadow: 0 6px 32px rgba(0,0,0,0.85); }
+.amb-date { font-size: clamp(1.2rem, 3.4vh, 2rem); font-weight: 300; color: rgba(255,255,255,0.92); letter-spacing: 0.04em; text-shadow: 0 4px 20px rgba(0,0,0,0.85); }
+
+.ss-bottom-right { position: absolute; right: 28px; bottom: 28px; z-index: 3; display: flex; align-items: center; gap: 14px; }
+.amb-hint { display: inline-flex; align-items: center; gap: 8px; font-size: 0.92rem; color: rgba(255,255,255,0.82); letter-spacing: 0.05em; pointer-events: none; text-shadow: 0 2px 10px rgba(0,0,0,0.85); }
+.amb-hint svg { width: 18px; height: 18px; }
+.ss-fs-btn {
+  height: 40px; padding: 0 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 700;
+  background: rgba(0, 0, 0, 0.42); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.ss-fs-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.ss-fs-btn svg { width: 17px; height: 17px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body data-tod="day">
+<div class="bg-decor">
+  <div class="bg-layer bg-school" id="bg-school"><div class="bg-orb orb-b1"></div><div class="bg-orb orb-b2"></div></div>
+  <div class="bg-layer bg-sanaru" id="bg-sanaru"><div class="bg-orb orb-r1"></div><div class="bg-orb orb-r2"></div></div>
+  <div class="bg-layer bg-timer" id="bg-timer"><div class="bg-orb orb-t1"></div><div class="bg-orb orb-t2"></div></div>
+</div>
+<div id="ripple-layer"></div>
+<canvas id="fx-canvas"></canvas>
+
+<div class="app">
+  <header class="glass main-hdr">
+    <nav class="gtv-nav" id="gtv-nav">
+      <div class="nav-pill-bg" id="nav-pill-bg"></div>
+      <button class="pill-tab active" id="tab-0" onclick="switchTab(0)">学校</button>
+      <button class="pill-tab" id="tab-1" onclick="switchTab(1)">さなる</button>
+      <button class="pill-tab" id="tab-2" onclick="switchTab(2)">タイマー</button>
+    </nav>
+    <div class="edit-hdr-title hidden" id="edit-hdr-title">設定・編集モード</div>
+
+    <div class="hdr-clock-box">
+      <div class="hdr-time-wrap"><span class="hdr-time" id="hdr-time">00:00</span><span class="hdr-sec" id="hdr-sec">:00</span></div>
+      <div class="hdr-date" id="hdr-date">--月--日(-)</div>
+    </div>
+
+    <div class="hdr-btns">
+      <button class="hdr-circle-btn shimmer-host" id="fs-btn" title="全画面表示切替" onclick="toggleFullscreen()">
+        <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+      <button class="hdr-circle-btn shimmer-host" id="menu-btn" title="クイックパネル" onclick="openQuickPanel()">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+      </button>
+    </div>
+
+    <!-- 機能⑧: 1日の残り時間タイムゲージ -->
+    <div class="day-gauge-track" title="1日の進捗（7:00〜23:30）">
+      <div class="day-gauge-fill" id="day-gauge-fill"></div>
+    </div>
+  </header>
+
+  <main id="view-kiosk" class="kiosk-viewport" ontouchstart="onTouchStart(event)" ontouchmove="onTouchMove(event)" ontouchend="onTouchEnd(event)" ontouchcancel="onTouchEnd(event)">
+    <div class="kiosk-track" id="kiosk-track">
+      <section class="panel" id="panel-0">
+        <div class="panel-stage" id="stage-0">
+          <div class="school-split" id="school-split">
+            <div class="tt-pair">
+              <div class="glass tile shimmer-host tt-card" id="tt-today" onclick="focusTile(this)"></div>
+              <div class="glass tile shimmer-host tt-card" id="tt-tomorrow" onclick="focusTile(this)"></div>
+            </div>
+            <div class="school-img-col" id="img-list-school"></div>
+          </div>
+
+          <div class="holiday-view hidden" id="school-holiday-view">
+            <div class="glass holiday-banner">
+              <div class="holiday-badge-wrap">
+                <span class="holiday-pill" id="holiday-badge">冬休みモード</span>
+                <span class="holiday-meta" id="holiday-period">長期休み期間中</span>
+              </div>
+              <div class="holiday-meta" id="holiday-progress">課題 0/0 完了</div>
+            </div>
+            <div class="holiday-grid">
+              <div class="glass tile shimmer-host hw-card" onclick="focusTile(this)">
+                <div class="sec-title" id="holiday-list-title">長期休みの課題リスト</div>
+                <div class="hw-grid" id="holiday-task-list"></div>
+              </div>
+              <div class="school-img-col" id="img-list-holiday"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-1">
+        <div class="panel-stage" id="stage-1">
+          <div class="sanaru-layout" id="sanaru-layout">
+            <div class="glass tile shimmer-host hw-card" onclick="focusTile(this)">
+              <div class="sec-title">さなる宿題・ToDoリスト</div>
+              <div class="hw-grid" id="hw-list"></div>
+            </div>
+            <div class="school-img-col" id="img-list-sanaru"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-2">
+        <div class="panel-stage" id="stage-2">
+          <div class="timer-layout">
+            <div class="glass tile shimmer-host timer-left" id="timer-card-left" onclick="focusTile(this)">
+              <div class="timer-sub-lbl">集中タイマー</div>
+              <div class="ring-box">
+                <div class="ring-aura"></div>
+                <div class="ring-particles">
+                  <span class="ring-pt" style="left:50%;top:2%;--pt-d:0s;"></span>
+                  <span class="ring-pt" style="left:84%;top:16%;--pt-d:0.4s;"></span>
+                  <span class="ring-pt" style="left:98%;top:50%;--pt-d:0.8s;"></span>
+                  <span class="ring-pt" style="left:84%;top:84%;--pt-d:1.2s;"></span>
+                  <span class="ring-pt" style="left:50%;top:98%;--pt-d:1.6s;"></span>
+                  <span class="ring-pt" style="left:16%;top:84%;--pt-d:2.0s;"></span>
+                  <span class="ring-pt" style="left:2%;top:50%;--pt-d:2.4s;"></span>
+                  <span class="ring-pt" style="left:16%;top:16%;--pt-d:2.8s;"></span>
+                </div>
+                <svg class="ring-svg" viewBox="0 0 280 280">
+                  <circle class="ring-bg" cx="140" cy="140" r="128"/>
+                  <circle class="ring-fg" id="timer-ring" cx="140" cy="140" r="128" stroke-dasharray="804.25" stroke-dashoffset="0"/>
+                </svg>
+                <div class="timer-disp" id="timer-disp">25:00</div>
+              </div>
+              <div class="study-total-box">
+                <span class="ctrl-lbl">本日の合計勉強時間</span>
+                <span class="study-total-val" id="study-total">0分</span>
+              </div>
+            </div>
+
+            <div class="glass tile shimmer-host timer-right" id="timer-card-right" onclick="focusTile(this)">
+              <div class="ctrl-group">
+                <div class="ctrl-lbl">プリセット</div>
+                <div class="btn-grid-4">
+                  <button class="shimmer-host" onclick="event.stopPropagation(); setTimerMin(25)">25分</button>
+                  <button class="shimmer-host" onclick="event.stopPropagation(); setTimerMin(50)">50分</button>
+                  <button class="shimmer-host" onclick="event.stopPropagation(); setTimerMin(10)">10分</button>
+                  <button class="shimmer-host" onclick="event.stopPropagation(); setTimerMin(5)">5分</button>
+                </div>
+              </div>
+              <div class="ctrl-group">
+                <div class="ctrl-lbl">時間微調整</div>
+                <div class="btn-grid-3">
+                  <button class="shimmer-host" onclick="event.stopPropagation(); adjustTimer(5)">+5分</button>
+                  <button class="shimmer-host" onclick="event.stopPropagation(); adjustTimer(1)">+1分</button>
+                  <button class="shimmer-host" onclick="event.stopPropagation(); adjustTimer(-1)">-1分</button>
+                </div>
+              </div>
+              <div class="ctrl-group" style="margin-top:6px;">
+                <div class="btn-grid-2">
+                  <button class="btn-inv shimmer-host" id="timer-toggle" onclick="event.stopPropagation(); toggleTimer()">スタート</button>
+                  <button class="shimmer-host" onclick="event.stopPropagation(); resetTimer()">リセット</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <main id="edit-view" class="hidden">
+    <div class="edit-sticky-top">
+      <button class="save-btn btn-inv shimmer-host" onclick="saveAndExit()">保存してメイン画面に戻る</button>
+    </div>
+
+    <div class="edit-main">
+      <div class="glass edit-sec anim-box">
+        <div class="sec-title">アニメーション演出の強さ</div>
+        <div class="anim-status-lbl" id="anim-label">軽減 30%（演出レベル 70%）</div>
+        <input type="range" id="edit-anim-range" class="anim-slider" min="0" max="100" step="5" value="70" oninput="onAnimSlider(this.value)" onchange="onAnimSlider(this.value)">
+      </div>
+
+      <div class="edit-col">
+        <div class="glass edit-sec">
+          <div class="sec-title">テストカウントダウン・基本設定</div>
+          <div class="form-row">
+            <input class="inp" type="text" id="edit-tname" placeholder="テスト名（例：学年末テスト）">
+            <input class="inp" type="date" id="edit-tdate">
+          </div>
+          <label class="chk-row">
+            <input type="checkbox" id="edit-autosaver" checked>
+            <span>起動時にスクリーンセーバーを自動表示する</span>
+          </label>
+        </div>
+
+        <div class="glass edit-sec">
+          <div class="sec-title">1週間の時間割（マスを選択して下の教科ボタンで入力）</div>
+          <div class="tt-grid" id="edit-tt-grid"></div>
+          <div class="kbd" id="subject-kbd"></div>
+        </div>
+
+        <div class="glass edit-sec">
+          <div class="sec-title">長期休み設定（冬休み・夏休み・春休み）</div>
+          <div class="form-row">
+            <input class="inp" type="text" id="edit-hname" placeholder="休みの名称（例：冬休み）">
+            <select class="inp" id="edit-hmode">
+              <option value="auto">期間内は自動ON</option>
+              <option value="on">今すぐ長期休みモードにする（強制ON）</option>
+              <option value="off">通常時間割を表示する（強制OFF）</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <input class="inp" type="date" id="edit-hstart" title="開始日">
+            <span style="color:var(--muted); font-weight:700;">〜</span>
+            <input class="inp" type="date" id="edit-hend" title="終了日">
+          </div>
+          <div class="sec-title" style="margin-top:4px; font-size:0.98rem;">長期休みの課題を追加</div>
+          <div class="form-row">
+            <select class="inp" id="edit-ht-sub" style="flex:0 0 115px;">
+              <option value="英語">英語</option><option value="数学">数学</option><option value="国語">国語</option>
+              <option value="理科">理科</option><option value="社会">社会</option><option value="その他">その他</option>
+            </select>
+            <input class="inp" type="text" id="edit-ht-txt" placeholder="課題の内容を入力">
+            <button class="btn-inv shimmer-host" style="padding:10px 18px; font-weight:700;" onclick="addHolidayTask()">追加</button>
+          </div>
+          <div id="edit-ht-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </div>
+
+      <div class="edit-col">
+        <div class="glass edit-sec">
+          <div class="sec-title">さなる宿題の追加・削除</div>
+          <div class="form-row">
+            <select class="inp" id="edit-hw-sub" style="flex:0 0 115px;">
+              <option value="英語">英語</option><option value="数学">数学</option><option value="国語">国語</option>
+              <option value="理科">理科</option><option value="社会">社会</option><option value="その他">その他</option>
+            </select>
+            <input class="inp" type="text" id="edit-hw-txt" placeholder="宿題の内容を入力">
+            <button class="btn-inv shimmer-host" style="padding:10px 18px; font-weight:700;" onclick="addHw()">追加</button>
+          </div>
+          <div id="edit-hw-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <div class="glass edit-sec">
+          <div class="sec-title">画像カードの追加・削除</div>
+          <div class="form-row">
+            <select class="inp" id="img-target" style="flex:0 0 160px;">
+              <option value="school">学校に表示</option>
+              <option value="sanaru">さなるに表示</option>
+              <option value="holiday">長期休みに表示</option>
+            </select>
+            <input class="inp" type="text" id="img-title" placeholder="タイトル（例：冬休みのしおり）">
+          </div>
+          <div class="form-row">
+            <input class="inp" type="file" id="img-file" accept="image/*">
+            <button class="btn-inv shimmer-host" style="padding:10px 18px; font-weight:700;" onclick="addImageCard()">追加</button>
+          </div>
+          <div id="edit-img-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <!-- 機能⑭: スクリーンセーバーお気に入り画像 -->
+        <div class="glass edit-sec">
+          <div class="sec-title">スクリーンセーバーお気に入り壁紙（最大1280px自動圧縮）</div>
+          <div class="form-row">
+            <input class="inp" type="file" id="ss-file" accept="image/*">
+            <button class="btn-inv shimmer-host" style="padding:10px 18px; font-weight:700;" onclick="addScreensaverImage()">壁紙を追加</button>
+          </div>
+          <div id="edit-ss-img-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="qp-backdrop" onclick="closeQuickPanel()"></div>
+<aside id="quick-panel" class="glass" onclick="event.stopPropagation()">
+  <div class="qp-top">
+    <div>
+      <div class="qp-date" id="qp-date">--月--日(-)</div>
+      <div class="qp-time" id="qp-time">00:00</div>
+    </div>
+    <div class="qp-top-actions">
+      <button class="icon-btn shimmer-host" style="width:42px; height:42px; border-radius:50%;" title="全編集画面（設定）" onclick="closeQuickPanel(); toggleEdit();">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button class="icon-btn shimmer-host" style="width:42px; height:42px; border-radius:50%;" title="閉じる" onclick="closeQuickPanel()">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="qs-vol-row">
+    <div class="qs-vol-head">
+      <span style="display:inline-flex; align-items:center; gap:6px;">
+        <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <span>操作音 音量</span>
+      </span>
+      <span id="qp-vol-val">60%</span>
+    </div>
+    <input type="range" class="qs-vol-slider" id="qp-vol-slider" min="0" max="100" step="5" value="60" oninput="onVolumeChange(this.value)">
+  </div>
+
+  <!-- 機能④: 勉強用「環境音ミキサー」 -->
+  <div class="qs-vol-row">
+    <div class="qs-vol-head">
+      <span style="display:inline-flex; align-items:center; gap:6px;">
+        <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>
+        <span>勉強用 環境音</span>
+      </span>
+      <span id="qp-amb-val" style="font-weight:800;">OFF</span>
+    </div>
+    <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin-top:4px;">
+      <button class="shimmer-host" id="btn-amb-off" onclick="setAmbNoise('off')" style="padding:8px 2px; font-size:0.85rem; font-weight:800;">OFF</button>
+      <button class="shimmer-host" id="btn-amb-rain" onclick="setAmbNoise('rain')" style="padding:8px 2px; font-size:0.85rem; font-weight:800;">雨音</button>
+      <button class="shimmer-host" id="btn-amb-noise" onclick="setAmbNoise('white')" style="padding:8px 2px; font-size:0.85rem; font-weight:800;">ホワイト</button>
+    </div>
+  </div>
+
+  <div class="qs-grid">
+    <div class="qs-tile shimmer-host" onclick="event.stopPropagation(); closeQuickPanel(); openScreensaver();">
+      <div class="qs-ico"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></div>
+      <div class="qs-txt"><div class="qs-title">待機画面</div><div class="qs-sub">スクリーンセーバー</div></div>
+    </div>
+    <div class="qs-tile shimmer-host" onclick="cycleTheme()">
+      <div class="qs-ico" id="qs-theme-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></div>
+      <div class="qs-txt"><div class="qs-title">テーマ切替</div><div class="qs-sub" id="qp-theme-sub">ライト固定</div></div>
+    </div>
+    <div class="qs-tile qs-weather-tile shimmer-host" onclick="closeQuickPanel(); openWeatherModal();">
+      <div class="qs-ico" id="qs-w-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></div>
+      <div class="qs-txt">
+        <div class="qs-w-cur-line" id="qp-weather-cur">--°C</div>
+        <div class="qs-w-sub-line" id="qp-weather-sub">取得中...</div>
+        <div class="qs-w-tap-hint">タップで詳細予報</div>
+      </div>
+    </div>
+    <div class="qs-tile shimmer-host" onclick="closeQuickPanel(); toggleEdit();">
+      <div class="qs-ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+      <div class="qs-txt"><div class="qs-title" id="qs-cd-title">テスト予定</div><div class="qs-sub" id="qp-cd">テスト未設定</div></div>
+    </div>
+    <!-- 機能㉑: リキッドグラス製ミニ電卓タイル -->
+    <div class="qs-tile shimmer-host" onclick="closeQuickPanel(); openCalcModal();">
+      <div class="qs-ico"><svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="14.01"/><line x1="12" y1="14" x2="12" y2="14.01"/><line x1="8" y1="14" x2="8" y2="14.01"/><line x1="16" y1="18" x2="16" y2="18.01"/><line x1="12" y1="18" x2="12" y2="18.01"/><line x1="8" y1="18" x2="8" y2="18.01"/></svg></div>
+      <div class="qs-txt"><div class="qs-title">電卓</div><div class="qs-sub">サッと四則演算</div></div>
+    </div>
+  </div>
+
+  <div class="notif-wrap">
+    <div class="notif-card">
+      <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <div style="min-width:0; flex:1;">
+        <div class="notif-label">通知・今日の予定</div>
+        <div class="notif-text" id="notif-text">予定を確認しています...</div>
+      </div>
+    </div>
+    <div class="notif-back"></div>
+  </div>
+</aside>
+
+<!-- 機能㉑: リキッドグラス製ミニ電卓モーダル -->
+<div id="calc-modal" onclick="closeCalcModal()">
+  <div class="glass calc-win" onclick="event.stopPropagation()">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-weight:800; font-size:1.05rem;">電卓</span>
+      <button class="shimmer-host" style="width:36px; height:36px; border-radius:50%;" onclick="closeCalcModal()">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="calc-disp-box">
+      <div class="calc-sub-expr" id="calc-expr">&nbsp;</div>
+      <div class="calc-val" id="calc-val">0</div>
+    </div>
+    <div class="calc-keys">
+      <button class="calc-op shimmer-host" onclick="calcAction('C')">C</button>
+      <button class="calc-op shimmer-host" onclick="calcAction('del')">&larr;</button>
+      <button class="calc-op shimmer-host" onclick="calcAction('%')">%</button>
+      <button class="calc-op shimmer-host" onclick="calcAction('/')">&divide;</button>
+      <button class="shimmer-host" onclick="calcAction('7')">7</button>
+      <button class="shimmer-host" onclick="calcAction('8')">8</button>
+      <button class="shimmer-host" onclick="calcAction('9')">9</button>
+      <button class="calc-op shimmer-host" onclick="calcAction('*')">&times;</button>
+      <button class="shimmer-host" onclick="calcAction('4')">4</button>
+      <button class="shimmer-host" onclick="calcAction('5')">5</button>
+      <button class="shimmer-host" onclick="calcAction('6')">6</button>
+      <button class="calc-op shimmer-host" onclick="calcAction('-')">-</button>
+      <button class="shimmer-host" onclick="calcAction('1')">1</button>
+      <button class="shimmer-host" onclick="calcAction('2')">2</button>
+      <button class="shimmer-host" onclick="calcAction('3')">3</button>
+      <button class="calc-op shimmer-host" onclick="calcAction('+')">+</button>
+      <button class="shimmer-host" onclick="calcAction('0')" style="grid-column: span 2;">0</button>
+      <button class="shimmer-host" onclick="calcAction('.')">.</button>
+      <button class="calc-eq shimmer-host" onclick="calcAction('=')">=</button>
+    </div>
+  </div>
+</div>
+
+<div id="weather-modal" onclick="closeWeatherModal()">
+  <div class="glass weather-win" onclick="event.stopPropagation()">
+    <div class="w-mod-head">
+      <div class="w-mod-title">愛知県長久手市砂子 ・ 詳細天気予報</div>
+      <div class="w-mod-acts">
+        <button class="w-mod-btn shimmer-host" title="再取得" onclick="fetchWeather(true)"><svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+        <button class="w-mod-btn shimmer-host" title="閉じる" onclick="closeWeatherModal()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+    </div>
+    <div id="w-modal-body" style="display:flex; flex-direction:column; gap:14px;">
+      <div style="padding:20px; text-align:center; color:var(--muted);">天気情報を取得しています...</div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="glass"></div>
+
+<div id="img-modal" onclick="closeImgModal()">
+  <div class="modal-bar" onclick="event.stopPropagation()">
+    <div id="modal-title" style="font-weight:700; font-size:1.15rem;"></div>
+    <button class="shimmer-host" onclick="closeImgModal()">閉じる</button>
+  </div>
+  <img id="modal-img" src="" alt="" onclick="event.stopPropagation()">
+</div>
+
+<div id="screensaver" onclick="closeScreensaver()">
+  <div class="ss-bg-grad"></div>
+  <div class="amb-photo show" id="amb-p0"></div>
+  <div class="amb-photo" id="amb-p1"></div>
+  <div class="amb-vignette"></div>
+  <div class="amb-info">
+    <div class="amb-top-row">
+      <div class="amb-weather" id="amb-weather">長久手市砂子 ・ 天気取得中...</div>
+      <div class="amb-cd" id="amb-cd">テスト未設定</div>
+    </div>
+    <div class="amb-clock-row">
+      <div class="amb-clock" id="amb-clock">00:00</div>
+      <div class="amb-date" id="amb-date">--月--日(-)</div>
+    </div>
+  </div>
+  <div class="ss-bottom-right">
+    <div class="amb-hint">
+      <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+      <span>画面をタップして操作</span>
+    </div>
+    <button class="ss-fs-btn shimmer-host" id="ss-fs-btn" onclick="event.stopPropagation(); toggleFullscreen();" title="全画面切替">
+      <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      <span>全画面</span>
+    </button>
+  </div>
+</div>
+
+<script>
+const KEY = 'desk_kiosk_169_v15';
+const DAYS = ['日','月','火','水','木','金','土'];
+const SUBS = ['国語','数学','英語','社会','理科','音楽','家庭科','技術科','道徳','学活','総合','体育','美術','消去'];
+const SHORT_SUB = { '英語':'英', '数学':'数', '国語':'国', '理科':'理', '社会':'社', 'その他':'他' };
+const SUB_COLORS = {
+  '英語': { l:'#6d28d9', d:'#c4b5fd' },
+  '社会': { l:'#b45309', d:'#fde047' },
+  '国語': { l:'#dc2626', d:'#fca5a5' },
+  '理科': { l:'#15803d', d:'#86efac' },
+  '数学': { l:'#1d4ed8', d:'#93c5fd' }
+};
+const DEF_SUB_COLOR = { l:'#334155', d:'#cbd5e1' };
+const DEFAULT_AMB_PHOTOS = [
+  'https://picsum.photos/1920/1080?random=1',
+  'https://picsum.photos/1920/1080?random=2',
+  'https://picsum.photos/1920/1080?random=3',
+  'https://picsum.photos/1920/1080?random=4',
+  'https://picsum.photos/1920/1080?random=5'
+];
+
+function todayStr() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+function defaultDate() { const d = new Date(); d.setDate(d.getDate() + 14); return d.toISOString().slice(0, 10); }
+
+let state = {
+  themeMode: 'light', // 修正1: 起動時の初期テーマを「ライトモード」に設定
+  soundOn: true,
+  soundVol: 60,
+  ambSound: 'off',
+  animLevel: 70,
+  autoSaver: true,
+  testName: '学年末テスト',
+  testDate: defaultDate(),
+  studyDate: todayStr(),
+  studySec: 0,
+  holidayName: '冬休み',
+  holidayStart: '',
+  holidayEnd: '',
+  holidayMode: 'auto',
+  holidayTasks: [
+    { sub: '数学', text: '冬休み課題ワーク P.1〜20', done: false },
+    { sub: '英語', text: '英単語総復習プリント', done: false }
+  ],
+  timetable: [
+    ['国語','数学','英語','理科','社会','体育'],
+    ['英語','社会','数学','美術','音楽','道徳'],
+    ['理科','国語','体育','英語','技術科','学活'],
+    ['数学','英語','理科','社会','家庭科','総合'],
+    ['社会','理科','国語','数学','英語','体育']
+  ],
+  homework: [
+    { sub: '数学', text: 'ワーク P.42〜45', done: false },
+    { sub: '英語', text: '単語ユニット7 予習', done: false }
+  ],
+  images: [],
+  ssImages: []
+};
+
+let curTab = 0, isEdit = false, selDay = 0, selPer = 0, weatherCache = null, audioCtx = null;
+let ambNode = null, ambGain = null, ambFilter = null;
+let timerBase = 25 * 60, timerLeft = 25 * 60, timerId = null;
+let idleTimer = null, fxIdleTimer = null, fxActive = false;
+let photoTimer = null, toastTimer = null, photoIdx = 0, activeLayer = 0, saverOpenedAt = 0;
+let touchX = 0, touchY = 0, dragDx = 0, dragAxis = null, viewW = 1;
+let fxAnimFrame = null, fxCanvas = null, fxCtx = null;
+let fxParticles = [], fxSplashes = [], fxLightnings = [], fxClouds = [], fxStars = [], fxLastTs = 0, fxFlash = 0;
+
+let calcCurrent = '0', calcPrev = null, calcOp = null, calcResetNext = false;
+
+function subStyle(sub) {
+  const c = SUB_COLORS[sub] || DEF_SUB_COLOR;
+  return '--sub-l:' + c.l + ';--sub-d:' + c.d + ';';
+}
+
+function getAudioCtx() {
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  } catch(e) {}
+  return audioCtx;
+}
+
+function playSound(type) {
+  if (!state.soundOn) return;
+  const vol = (state.soundVol !== undefined ? state.soundVol : 60) / 100;
+  if (vol <= 0.001) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  try {
+    const t = ctx.currentTime;
+    if (type === 'tap') {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(640, t);
+      o.frequency.exponentialRampToValueAtTime(940, t + 0.026);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.12 * vol, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.065);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.07);
+    } else if (type === 'swipe') {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(340, t);
+      o.frequency.exponentialRampToValueAtTime(530, t + 0.085);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.08 * vol, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.095);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t); o.stop(t + 0.1);
+      const len = Math.floor(ctx.sampleRate * 0.09);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), ng = ctx.createGain();
+      n.buffer = buf; f.type = 'bandpass'; f.Q.value = 2.2;
+      f.frequency.setValueAtTime(850, t); f.frequency.exponentialRampToValueAtTime(1600, t + 0.09);
+      ng.gain.setValueAtTime(0.001, t); ng.gain.linearRampToValueAtTime(0.045 * vol, t + 0.02);
+      ng.gain.exponentialRampToValueAtTime(0.0008, t + 0.09);
+      n.connect(f); f.connect(ng); ng.connect(ctx.destination);
+      n.start(t); n.stop(t + 0.095);
+    } else if (type === 'done') {
+      [587.33, 880.0].forEach((freq, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(), st = t + i * 0.075;
+        o.type = 'sine'; o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(0.12 * vol, st + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0008, st + 0.24);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(st); o.stop(st + 0.25);
+      });
+    } else if (type === 'chime') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain(), st = t + i * 0.2;
+        o.type = 'sine'; o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(0.14 * vol, st + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0008, st + 0.85);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(st); o.stop(st + 0.88);
+      });
+    }
+  } catch(e) {}
+}
+
+function setAmbNoise(type) {
+  state.ambSound = type;
+  save(); updateAmbUI();
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  try {
+    if (ambNode) {
+      ambNode.stop();
+      ambNode.disconnect();
+      ambNode = null;
+    }
+    if (type === 'off') return;
+
+    const bufferSize = ctx.sampleRate * 2;
+    const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      output[i] = Math.random() * 2 - 1;
+    }
+    ambNode = ctx.createBufferSource();
+    ambNode.buffer = noiseBuffer;
+    ambNode.loop = true;
+
+    ambFilter = ctx.createBiquadFilter();
+    if (type === 'rain') {
+      ambFilter.type = 'lowpass';
+      ambFilter.frequency.setValueAtTime(800, ctx.currentTime);
+      ambFilter.Q.value = 1.2;
+    } else {
+      ambFilter.type = 'lowpass';
+      ambFilter.frequency.setValueAtTime(1600, ctx.currentTime);
+      ambFilter.Q.value = 0.5;
+    }
+
+    ambGain = ctx.createGain();
+    const vol = (state.soundVol !== undefined ? state.soundVol : 60) / 100;
+    ambGain.gain.setValueAtTime(0.045 * vol, ctx.currentTime);
+
+    ambNode.connect(ambFilter);
+    ambFilter.connect(ambGain);
+    ambGain.connect(ctx.destination);
+    ambNode.start();
+  } catch(e) {}
+}
+
+function updateAmbUI() {
+  const t = state.ambSound || 'off';
+  const valEl = document.getElementById('qp-amb-val');
+  if (valEl) {
+    valEl.textContent = t === 'rain' ? '雨音' : (t === 'white' ? 'ホワイト' : 'OFF');
+  }
+  ['off', 'rain', 'white'].forEach(k => {
+    const b = document.getElementById('btn-amb-' + (k === 'white' ? 'noise' : k));
+    if (b) {
+      b.classList.toggle('btn-inv', t === k);
+    }
+  });
+}
+
+function updateSoundUI() {
+  const on = state.soundOn !== false;
+  const vol = state.soundVol !== undefined ? state.soundVol : 60;
+  const vlbl = document.getElementById('qp-vol-val'), vsli = document.getElementById('qp-vol-slider');
+  if (vlbl) vlbl.textContent = on ? (vol + '%') : '消音中';
+  if (vsli) vsli.value = vol;
+  if (ambGain && audioCtx) {
+    ambGain.gain.setValueAtTime(0.045 * (vol / 100), audioCtx.currentTime);
+  }
+}
+function onVolumeChange(val) {
+  state.soundVol = Number(val);
+  if (state.soundVol > 0 && !state.soundOn) state.soundOn = true;
+  save(); updateSoundUI();
+  playSound('tap');
+}
+
+function updateDayGauge() {
+  const now = new Date();
+  const curMins = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  const startMins = 7 * 60;
+  const endMins = 23 * 60 + 30;
+  let ratio = 0;
+  if (curMins < startMins) {
+    ratio = 0;
+  } else if (curMins >= endMins) {
+    ratio = 1;
+  } else {
+    ratio = (curMins - startMins) / (endMins - startMins);
+  }
+  const fill = document.getElementById('day-gauge-fill');
+  if (fill) fill.style.width = (ratio * 100).toFixed(1) + '%';
+}
+
+function updateTimerTempColor() {
+  const root = document.documentElement.style;
+  if (!timerId) {
+    root.setProperty('--timer-temp-col', 'var(--text)');
+    return;
+  }
+  if (timerLeft <= 60) {
+    root.setProperty('--timer-temp-col', '#ef4444');
+  } else if (timerLeft <= 300) {
+    root.setProperty('--timer-temp-col', '#f59e0b');
+  } else {
+    root.setProperty('--timer-temp-col', 'var(--text)');
+  }
+}
+
+function openCalcModal() {
+  playSound('swipe');
+  document.getElementById('calc-modal').classList.add('active');
+}
+function closeCalcModal() {
+  playSound('swipe');
+  document.getElementById('calc-modal').classList.remove('active');
+}
+function calcAction(key) {
+  playSound('tap');
+  const valEl = document.getElementById('calc-val'), exprEl = document.getElementById('calc-expr');
+  if (key === 'C') {
+    calcCurrent = '0'; calcPrev = null; calcOp = null; calcResetNext = false;
+    exprEl.innerHTML = '&nbsp;';
+  } else if (key === 'del') {
+    calcCurrent = calcCurrent.length > 1 ? calcCurrent.slice(0, -1) : '0';
+  } else if (key === '%') {
+    calcCurrent = String(parseFloat(calcCurrent) / 100);
+  } else if (['+', '-', '*', '/'].includes(key)) {
+    calcPrev = parseFloat(calcCurrent);
+    calcOp = key;
+    calcResetNext = true;
+    const sym = key === '*' ? '×' : (key === '/' ? '÷' : key);
+    exprEl.textContent = calcPrev + ' ' + sym;
+  } else if (key === '=') {
+    if (calcOp && calcPrev !== null) {
+      const cur = parseFloat(calcCurrent);
+      let res = 0;
+      if (calcOp === '+') res = calcPrev + cur;
+      if (calcOp === '-') res = calcPrev - cur;
+      if (calcOp === '*') res = calcPrev * cur;
+      if (calcOp === '/') res = cur !== 0 ? calcPrev / cur : 0;
+      exprEl.textContent = calcPrev + ' ' + (calcOp === '*' ? '×' : (calcOp === '/' ? '÷' : calcOp)) + ' ' + cur + ' =';
+      calcCurrent = String(Number(res.toFixed(8)));
+      calcPrev = null; calcOp = null; calcResetNext = true;
+      playSound('done');
+    }
+  } else {
+    if (calcResetNext) {
+      calcCurrent = (key === '.') ? '0.' : key;
+      calcResetNext = false;
+    } else {
+      if (key === '.' && calcCurrent.includes('.')) return;
+      calcCurrent = (calcCurrent === '0' && key !== '.') ? key : (calcCurrent + key);
+    }
+  }
+  valEl.textContent = calcCurrent;
+}
+
+function applyAnimScale(val) {
+  const v = Math.max(0, Math.min(100, Number(val)));
+  const s = v / 100;
+  const root = document.documentElement.style;
+  root.setProperty('--anim-scale', s.toFixed(2));
+  root.setProperty('--anim-dur', v === 0 ? '0s' : (0.16 + 0.20 * s).toFixed(2) + 's');
+  root.setProperty('--anim-ease', 'cubic-bezier(0.22, 1, 0.36, 1)');
+  document.body.classList.toggle('anim-off', v === 0);
+
+  const lbl = document.getElementById('anim-label');
+  if (lbl) {
+    if (v === 0) lbl.textContent = 'OFF（演出なし・最軽量）';
+    else if (v === 100) lbl.textContent = 'ON（フル演出 100%）';
+    else lbl.textContent = '軽減 ' + (100 - v) + '%（演出レベル ' + v + '%）';
+  }
+}
+function onAnimSlider(val) {
+  state.animLevel = Number(val);
+  applyAnimScale(state.animLevel);
+  save(); updateSliderPos(curTab);
+}
+
+function getTimeBand() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 10) return 'morning';
+  if (h >= 10 && h < 16) return 'day';
+  if (h >= 16 && h < 19) return 'evening';
+  return 'night';
+}
+function applyTheme() {
+  const band = getTimeBand(), mode = state.themeMode || 'light';
+  let useLight = (band !== 'night'), tod = band;
+  if (mode === 'light') { useLight = true; if (tod === 'night') tod = 'day'; }
+  else if (mode === 'dark') { useLight = false; if (tod !== 'evening') tod = 'night'; }
+  document.body.classList.toggle('light', useLight);
+  document.body.setAttribute('data-tod', tod);
+
+  const bandLabels = { morning: '朝', day: '昼', evening: '夕方', night: '夜' };
+  const label = mode === 'auto' ? '自動（' + bandLabels[band] + '）' : (mode === 'light' ? 'ライト固定' : 'ダーク固定');
+  const subEl = document.getElementById('qp-theme-sub');
+  if (subEl) subEl.textContent = label;
+  const icoEl = document.getElementById('qs-theme-ico');
+  if (icoEl) {
+    icoEl.innerHTML = useLight
+      ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  }
+}
+function cycleTheme() {
+  const order = ['auto', 'light', 'dark'];
+  state.themeMode = order[(order.indexOf(state.themeMode || 'light') + 1) % 3];
+  save(); applyTheme();
+}
+
+function load() {
+  try {
+    const rawCur = localStorage.getItem(KEY);
+    if (rawCur) {
+      state = { ...state, ...JSON.parse(rawCur) };
+    } else {
+      const rawOld = localStorage.getItem('desk_kiosk_169_v14') || localStorage.getItem('desk_kiosk_169_v13');
+      if (rawOld) state = { ...state, ...JSON.parse(rawOld) };
+    }
+    if (!state.themeMode) state.themeMode = 'light'; // 修正1: 初期テーマはライト
+    if (state.soundOn === undefined) state.soundOn = true;
+    if (state.soundVol === undefined) state.soundVol = 60;
+    if (state.ambSound === undefined) state.ambSound = 'off';
+    if (state.animLevel === undefined) state.animLevel = 70;
+    if (state.autoSaver === undefined) state.autoSaver = true;
+    if (!Array.isArray(state.images)) state.images = [];
+    if (!Array.isArray(state.ssImages)) state.ssImages = [];
+    if (!Array.isArray(state.holidayTasks)) state.holidayTasks = [];
+    if (!state.holidayName) state.holidayName = '冬休み';
+    if (!state.holidayMode) state.holidayMode = 'auto';
+    if (state.studyDate !== todayStr()) { state.studyDate = todayStr(); state.studySec = 0; }
+  } catch(e) {}
+  applyTheme();
+  applyAnimScale(state.animLevel);
+  updateSoundUI();
+  updateAmbUI();
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+  catch(e) { showToast('保存容量の上限に達しました'); return false; }
+}
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+function focusTile(el) {
+  document.querySelectorAll('.tile.focused').forEach(t => { if (t !== el) t.classList.remove('focused'); });
+  el.classList.add('focused');
+}
+
+function triggerShimmer(el) {
+  if (!el || (state.animLevel || 0) <= 0) return;
+  el.classList.remove('do-shimmer');
+  void el.offsetWidth;
+  el.classList.add('do-shimmer');
+}
+
+function triggerStagger(tabIdx) {
+  if ((state.animLevel || 0) <= 0) return;
+  const panel = document.getElementById('panel-' + tabIdx);
+  if (!panel) return;
+  const targets = panel.querySelectorAll('.tt-card, .tt-row, .hw-item, .timer-left, .timer-right, .img-card');
+  targets.forEach((el, i) => {
+    el.classList.remove('stagger-go');
+    el.style.setProperty('--st-i', Math.min(i, 14));
+  });
+  void panel.offsetWidth;
+  targets.forEach(el => el.classList.add('stagger-go'));
+}
+
+function spawnRipple(e) {
+  const s = (state.animLevel || 0) / 100;
+  if (s <= 0) return;
+  const target = e.target.closest('button, .tile, .qs-tile, .hw-item, .tt-cell');
+  if (!target) return;
+  const layer = document.getElementById('ripple-layer');
+  if (!layer) return;
+  const span = document.createElement('span');
+  span.className = 'ripple-fx';
+  span.style.left = e.clientX + 'px';
+  span.style.top = e.clientY + 'px';
+  const size = Math.round(76 + 34 * s);
+  span.style.width = size + 'px';
+  span.style.height = size + 'px';
+  layer.appendChild(span);
+  span.addEventListener('animationend', () => span.remove());
+  setTimeout(() => { if (span.parentNode) span.remove(); }, 600);
+}
+
+function handlePointerDown(e) {
+  resetIdle();
+  spawnRipple(e);
+  const btn = e.target.closest('button, .qs-tile, .hw-item, .tt-cell, .img-card');
+  if (!btn) return;
+  if (btn.classList.contains('shimmer-host')) triggerShimmer(btn);
+  if (btn.closest('.qs-vol-row')) return;
+  if (btn.classList.contains('pill-tab') || btn.id === 'menu-btn') { playSound('swipe'); return; }
+  if (btn.classList.contains('save-btn')) { playSound('done'); return; }
+  if (btn.classList.contains('hw-item')) {
+    playSound(btn.classList.contains('done') ? 'tap' : 'done');
+    return;
+  }
+  playSound('tap');
+}
+
+function enterFullscreenQuiet() {
+  try {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) return;
+    const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    if (req) {
+      const res = req.call(document.documentElement);
+      if (res && res.catch) res.catch(() => {});
+    }
+  } catch(e) {}
+}
+
+function toggleFullscreen() {
+  try {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl) {
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (req) {
+        const res = req.call(document.documentElement);
+        if (res && res.catch) res.catch(() => showToast('全画面表示が許可されませんでした'));
+      } else {
+        showToast('このブラウザは全画面表示に非対応です');
+      }
+    } else {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex) ex.call(document);
+    }
+  } catch(e) { showToast('全画面表示の切り替えに失敗しました'); }
+}
+
+function updateFsIcon() {
+  const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  const svgExpand = '<svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+  const svgShrink = '<svg viewBox="0 0 24 24"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+  const btn = document.getElementById('fs-btn');
+  if (btn) btn.innerHTML = fsEl ? svgShrink : svgExpand;
+  const ssBtn = document.getElementById('ss-fs-btn');
+  if (ssBtn) ssBtn.innerHTML = (fsEl ? svgShrink : svgExpand) + '<span>' + (fsEl ? '全画面解除' : '全画面') + '</span>';
+}
+
+function openQuickPanel() {
+  document.getElementById('qp-backdrop').classList.add('active');
+  document.getElementById('quick-panel').classList.add('active');
+}
+function closeQuickPanel() {
+  if (document.getElementById('quick-panel').classList.contains('active')) playSound('swipe');
+  document.getElementById('qp-backdrop').classList.remove('active');
+  document.getElementById('quick-panel').classList.remove('active');
+}
+
+function isHolidayMode() {
+  if (state.holidayMode === 'on') return true;
+  if (state.holidayMode === 'off') return false;
+  const s = state.holidayStart, e = state.holidayEnd, t = todayStr();
+  return !!(s && e && t >= s && t <= e);
+}
+function getHolidayRemainText() {
+  if (!state.holidayEnd) return '実施中';
+  const now = new Date(); now.setHours(0,0,0,0);
+  const end = new Date(state.holidayEnd + 'T00:00:00');
+  const diff = Math.round((end - now) / 86400000);
+  if (diff > 0) return '残り' + diff + '日';
+  if (diff === 0) return '最終日';
+  return '期間外';
+}
+
+function getCdText() {
+  if (!state.testDate) return '日程未設定';
+  const now = new Date(); now.setHours(0,0,0,0);
+  const tgt = new Date(state.testDate + 'T00:00:00');
+  const diff = Math.round((tgt - now) / 86400000);
+  if (diff > 0) return 'あと' + diff + '日';
+  if (diff === 0) return '本日';
+  return '終了';
+}
+function tickClock() {
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  const hm = pad(d.getHours()) + ':' + pad(d.getMinutes()), sec = ':' + pad(d.getSeconds());
+  const dateLong = (d.getMonth()+1) + '月' + d.getDate() + '日(' + DAYS[d.getDay()] + ')';
+  const tName = state.testName || 'テスト', cd = getCdText();
+  document.getElementById('hdr-time').textContent = hm;
+  document.getElementById('hdr-sec').textContent = sec;
+  document.getElementById('hdr-date').textContent = dateLong;
+  document.getElementById('qp-time').textContent = hm;
+  document.getElementById('qp-date').textContent = dateLong;
+  document.getElementById('qs-cd-title').textContent = tName;
+  document.getElementById('qp-cd').textContent = cd;
+  document.getElementById('amb-clock').textContent = hm;
+  document.getElementById('amb-date').textContent = dateLong;
+  document.getElementById('amb-cd').textContent = tName + ' ' + cd;
+  updateDayGauge();
+}
+
+function updateNotif() {
+  const undoneHw = state.homework.filter(h => !h.done).length;
+  const hwMsg = undoneHw > 0 ? 'さなる宿題：未完 ' + undoneHw + '件' : 'さなる宿題：すべて完了';
+  if (isHolidayMode()) {
+    const undoneHt = state.holidayTasks.filter(t => !t.done).length;
+    const hName = state.holidayName || '長期休み';
+    const rem = getHolidayRemainText();
+    document.getElementById('notif-text').textContent = hName + '（' + rem + '）・課題残り ' + undoneHt + '件 / ' + hwMsg;
+    return;
+  }
+  const now = new Date(), dow = now.getDay(), mins = now.getHours() * 60 + now.getMinutes();
+  const slots = [530, 590, 650, 710, 815, 875];
+  let nextMsg = '';
+  if (dow >= 1 && dow <= 5 && mins < 920) {
+    const arr = state.timetable[dow - 1] || [];
+    let idx = slots.findIndex(m => mins < m);
+    if (idx === -1) idx = 5;
+    while (idx < 6 && !arr[idx]) idx++;
+    if (idx < 6) nextMsg = '次の授業：' + (idx + 1) + '限 ' + arr[idx];
+  }
+  if (!nextMsg) {
+    const tmr = new Date(now); tmr.setDate(now.getDate() + 1);
+    const tdow = tmr.getDay();
+    if (tdow >= 1 && tdow <= 5) {
+      const tArr = state.timetable[tdow - 1] || [];
+      const firstIdx = tArr.findIndex(Boolean);
+      nextMsg = firstIdx >= 0 ? '明日の' + (firstIdx + 1) + '限：' + tArr[firstIdx] : '明日は授業設定なし';
+    } else {
+      nextMsg = '明日は休校日';
+    }
+  }
+  document.getElementById('notif-text').textContent = nextMsg + ' / ' + hwMsg;
+}
+
+function weatherInfo(code) {
+  if (code <= 1) return { text: '晴れ', svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>' };
+  if (code <= 48) return { text: 'くもり', svg: '<svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"/></svg>' };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { text: '雪', svg: '<svg viewBox="0 0 24 24"><path d="M12 2v20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07M2 12h20"/></svg>' };
+  return { text: '雨', svg: '<svg viewBox="0 0 24 24"><path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/></svg>' };
+}
+
+async function fetchWeather(manual) {
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=35.1714&longitude=137.0436&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&wind_speed_unit=ms&timezone=Asia%2FTokyo&forecast_days=7';
+  const icoEl = document.getElementById('qs-w-ico'), ambEl = document.getElementById('amb-weather');
+  const curEl = document.getElementById('qp-weather-cur'), subEl = document.getElementById('qp-weather-sub');
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    weatherCache = data;
+    const curTemp = Math.round(data.current.temperature_2m);
+    const info = weatherInfo(data.current.weather_code);
+    const tMax = Math.round(data.daily.temperature_2m_max[0]);
+    const tMin = Math.round(data.daily.temperature_2m_min[0]);
+    const pop = data.daily.precipitation_probability_max[0];
+    const popStr = (pop !== null && pop !== undefined) ? pop + '%' : '--%';
+
+    icoEl.innerHTML = info.svg;
+    if (curEl) curEl.textContent = info.text + ' ' + curTemp + '°C';
+    if (subEl) subEl.textContent = tMax + '° / ' + tMin + '° ・ 降水' + popStr;
+    ambEl.innerHTML = info.svg + '<span>長久手市砂子 ' + info.text + ' ' + curTemp + '°C（最高' + tMax + '° / 最低' + tMin + '°・降水' + popStr + '）</span>';
+    if (document.getElementById('weather-modal').classList.contains('active')) renderWeatherModal();
+    if (manual) showToast('天気予報を更新しました');
+  } catch(e) {
+    const offSvg = '<svg viewBox="0 0 24 24"><path d="M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.58 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>';
+    icoEl.innerHTML = offSvg;
+    if (curEl) curEl.textContent = 'オフライン';
+    if (subEl) subEl.textContent = '長久手市砂子';
+    ambEl.innerHTML = offSvg + '<span>長久手市砂子 オフライン</span>';
+    if (document.getElementById('weather-modal').classList.contains('active')) renderWeatherModal();
+    if (manual) showToast('オフラインのため更新できませんでした');
+  }
+}
+
+function openWeatherModal() {
+  playSound('swipe');
+  document.getElementById('weather-modal').classList.add('active');
+  renderWeatherModal();
+  if (!weatherCache) fetchWeather(false);
+}
+function closeWeatherModal() {
+  playSound('swipe');
+  document.getElementById('weather-modal').classList.remove('active');
+}
+
+function renderWeatherModal() {
+  const body = document.getElementById('w-modal-body');
+  if (!weatherCache || !weatherCache.current) {
+    body.innerHTML = '<div style="padding:28px; text-align:center; color:var(--muted); font-size:1.05rem;">天気データを読み込み中、またはオフライン状態です。右上の更新ボタンで再試行できます。</div>';
+    return;
+  }
+  const c = weatherCache.current, h = weatherCache.hourly, d = weatherCache.daily;
+  const curInfo = weatherInfo(c.weather_code);
+  const curT = Math.round(c.temperature_2m);
+  const appT = Math.round(c.apparent_temperature);
+  const hum = Math.round(c.relative_humidity_2m);
+  const wind = Number(c.wind_speed_10m).toFixed(1);
+  const d0Max = Math.round(d.temperature_2m_max[0]), d0Min = Math.round(d.temperature_2m_min[0]);
+
+  const icoTemp = '<svg viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>';
+  const icoHum  = '<svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>';
+  const icoWind = '<svg viewBox="0 0 24 24"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>';
+  const icoHl   = '<svg viewBox="0 0 24 24"><polyline points="7 11 12 6 17 11"/><polyline points="7 17 12 12 17 17"/></svg>';
+  const icoDrop = '<svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>';
+
+  const curHtml = '<div class="w-cur-box">' +
+    '<div class="w-cur-main">' + curInfo.svg +
+      '<div><div class="w-cur-temp">' + curT + '°C</div><div class="w-cur-desc">' + curInfo.text + '</div></div>' +
+    '</div>' +
+    '<div class="w-cur-stats">' +
+      '<div class="w-stat-chip"><div class="w-stat-lbl">' + icoTemp + '<span>体感温度</span></div><div class="w-stat-val">' + appT + '°C</div></div>' +
+      '<div class="w-stat-chip"><div class="w-stat-lbl">' + icoHum  + '<span>湿度</span></div><div class="w-stat-val">' + hum + '%</div></div>' +
+      '<div class="w-stat-chip"><div class="w-stat-lbl">' + icoWind + '<span>風速</span></div><div class="w-stat-val">' + wind + ' m/s</div></div>' +
+      '<div class="w-stat-chip"><div class="w-stat-lbl">' + icoHl   + '<span>最高 / 最低</span></div><div class="w-stat-val">' + d0Max + '° / ' + d0Min + '°</div></div>' +
+    '</div></div>';
+
+  const nowMs = Date.now();
+  let startIdx = h.time.findIndex(t => new Date(t).getTime() >= nowMs - 1800000);
+  if (startIdx < 0) startIdx = 0;
+  let hourlyCards = '';
+  for (let i = 0; i < 8; i++) {
+    const idx = startIdx + i * 3;
+    if (idx >= h.time.length) break;
+    const dt = new Date(h.time[idx]);
+    const hh = dt.getHours() + ':00';
+    const hi = weatherInfo(h.weather_code[idx]);
+    const ht = Math.round(h.temperature_2m[idx]);
+    const hp = h.precipitation_probability[idx];
+    const hpStr = (hp !== null && hp !== undefined) ? hp + '%' : '--%';
+    hourlyCards += '<div class="w-hour-card"><div class="w-h-time">' + hh + '</div>' + hi.svg +
+      '<div class="w-h-temp">' + ht + '°</div><div class="w-h-pop">' + icoDrop + '<span>' + hpStr + '</span></div></div>';
+  }
+
+  let dailyCards = '';
+  for (let i = 0; i < Math.min(7, d.time.length); i++) {
+    const dt = new Date(d.time[i] + 'T00:00:00');
+    const lbl = i === 0 ? '今日' : ((dt.getMonth() + 1) + '/' + dt.getDate() + '(' + DAYS[dt.getDay()] + ')');
+    const di = weatherInfo(d.weather_code[i]);
+    const tmax = Math.round(d.temperature_2m_max[i]);
+    const tmin = Math.round(d.temperature_2m_min[i]);
+    const dp = d.precipitation_probability_max[i];
+    const dpStr = (dp !== null && dp !== undefined) ? dp + '%' : '--%';
+    dailyCards += '<div class="w-day-card"><div class="w-d-date">' + lbl + '</div>' + di.svg +
+      '<div class="w-d-range">' + tmax + '° <span class="w-d-min">/ ' + tmin + '°</span></div>' +
+      '<div class="w-h-pop">' + icoDrop + '<span>' + dpStr + '</span></div></div>';
+  }
+
+  body.innerHTML = curHtml +
+    '<div class="w-sec-lbl">時間ごとの天気予報（24時間・3時間おき）</div><div class="w-hourly-grid">' + hourlyCards + '</div>' +
+    '<div class="w-sec-lbl">向こう7日間の週間天気予報</div><div class="w-daily-grid">' + dailyCards + '</div>';
+}
+
+function renderSchoolView() {
+  const hol = isHolidayMode();
+  document.getElementById('school-split').classList.toggle('hidden', hol);
+  document.getElementById('school-holiday-view').classList.toggle('hidden', !hol);
+  if (hol) { renderHolidayView(); } else { renderTimetable(); }
+  updateNotif();
+}
+
+function renderTimetable() {
+  const now = new Date(), tmr = new Date(now); tmr.setDate(now.getDate() + 1);
+  renderDayCard('tt-today', '今日の時間割', now);
+  renderDayCard('tt-tomorrow', '明日の時間割', tmr);
+}
+function renderDayCard(elId, title, dateObj) {
+  const dow = dateObj.getDay(), el = document.getElementById(elId);
+  const dateStr = (dateObj.getMonth()+1) + '/' + dateObj.getDate() + '(' + DAYS[dow] + ')';
+  let html = '<div class="tt-head"><div class="tt-title">' + title + '</div><div class="tt-subdate">' + dateStr + '</div></div><div class="tt-list">';
+  if (dow === 0 || dow === 6) {
+    html += '<div class="tt-row is-holiday"><div class="tt-name tt-empty">休校日（授業はありません）</div></div>';
+  } else {
+    const arr = state.timetable[dow - 1] || [];
+    for (let i = 0; i < 6; i++) {
+      const sub = arr[i] || '';
+      const st = sub ? ' style="' + subStyle(sub) + '"' : '';
+      html += '<div class="tt-row"' + st + '><div class="tt-num">' + (i+1) + '</div><div class="tt-name ' + (sub ? '' : 'tt-empty') + '">' + (sub ? esc(sub) : '---') + '</div></div>';
+    }
+  }
+  el.innerHTML = html + '</div>';
+}
+
+function renderHolidayView() {
+  const hName = state.holidayName || '長期休み';
+  const rem = getHolidayRemainText();
+  document.getElementById('holiday-badge').textContent = hName + 'モード（' + rem + '）';
+  document.getElementById('holiday-list-title').textContent = hName + 'の課題リスト';
+  const periodStr = (state.holidayStart && state.holidayEnd) ? (state.holidayStart.replace(/-/g, '/') + ' 〜 ' + state.holidayEnd.replace(/-/g, '/')) : '手動モード中';
+  document.getElementById('holiday-period').textContent = periodStr;
+  const total = state.holidayTasks.length, doneCount = state.holidayTasks.filter(t => t.done).length;
+  document.getElementById('holiday-progress').textContent = '課題 ' + doneCount + ' / ' + total + ' 完了';
+
+  const listEl = document.getElementById('holiday-task-list');
+  if (!total) {
+    listEl.innerHTML = '<div style="color:var(--muted); padding:10px; font-size:1.05rem;">設定画面から課題を追加できます</div>';
+  } else {
+    listEl.innerHTML = state.holidayTasks.map((t, i) => {
+      const badge = SHORT_SUB[t.sub] || t.sub.slice(0, 1);
+      return '<div class="hw-item shimmer-host ' + (t.done ? 'done' : '') + '" onclick="event.stopPropagation(); toggleHolidayTask(' + i + ')">' +
+        '<span class="hw-tag" style="' + subStyle(t.sub) + '">' + esc(badge) + '</span>' +
+        '<span class="hw-txt">' + esc(t.text) + '</span>' +
+        '<span class="hw-stat">' + (t.done ? '完了' : '未完') + '</span></div>';
+    }).join('');
+  }
+}
+function toggleHolidayTask(i) { state.holidayTasks[i].done = !state.holidayTasks[i].done; save(); renderHolidayView(); updateNotif(); }
+
+function renderHw() {
+  const el = document.getElementById('hw-list');
+  if (!state.homework.length) { el.innerHTML = '<div style="color:var(--muted); padding:10px; font-size:1.05rem;">宿題はありません</div>'; updateNotif(); return; }
+  el.innerHTML = state.homework.map((h, i) => {
+    const badge = SHORT_SUB[h.sub] || h.sub.slice(0, 1);
+    return '<div class="hw-item shimmer-host ' + (h.done ? 'done' : '') + '" onclick="event.stopPropagation(); toggleHw(' + i + ')">' +
+      '<span class="hw-tag" style="' + subStyle(h.sub) + '">' + esc(badge) + '</span>' +
+      '<span class="hw-txt">' + esc(h.text) + '</span>' +
+      '<span class="hw-stat">' + (h.done ? '完了' : '未完') + '</span></div>';
+  }).join('');
+  updateNotif();
+}
+function toggleHw(i) { state.homework[i].done = !state.homework[i].done; save(); renderHw(); }
+
+function renderImages() {
+  const buildCards = (target) => state.images.map((im, idx) => ({ ...im, idx })).filter(im => im.target === target).map(im =>
+    '<div class="glass tile shimmer-host img-card" onclick="focusTile(this); openImgModal(' + im.idx + ')">' +
+    '<img class="img-thumb" src="' + im.data + '" alt="' + esc(im.title) + '">' +
+    '<div class="img-cap">' + esc(im.title) + '<span>タップで拡大</span></div></div>'
+  );
+  const sCards = buildCards('school');
+  document.getElementById('school-split').classList.toggle('has-imgs', sCards.length > 0);
+  document.getElementById('img-list-school').innerHTML = sCards.join('');
+
+  const snCards = buildCards('sanaru');
+  document.getElementById('sanaru-layout').classList.toggle('has-imgs', snCards.length > 0);
+  document.getElementById('img-list-sanaru').innerHTML = snCards.join('');
+
+  const hCards = buildCards('holiday');
+  document.getElementById('img-list-holiday').innerHTML = hCards.length
+    ? hCards.join('')
+    : '<div class="holiday-img-empty">長期休み用の画像カード（しおり・課題表など）は設定画面から追加できます</div>';
+}
+function openImgModal(idx) {
+  const im = state.images[idx]; if (!im) return;
+  document.getElementById('modal-title').textContent = im.title;
+  document.getElementById('modal-img').src = im.data;
+  document.getElementById('img-modal').classList.add('active');
+}
+function closeImgModal() { document.getElementById('img-modal').classList.remove('active'); }
+
+function updateStudyTotal() {
+  if (state.studyDate !== todayStr()) { state.studyDate = todayStr(); state.studySec = 0; }
+  const s = state.studySec || 0, h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), remS = s % 60;
+  let txt = h > 0 ? h + '時間 ' + m + '分' : (m > 0 ? m + '分 ' + remS + '秒' : remS + '秒');
+  if (s === 0) txt = '0分';
+  document.getElementById('study-total').textContent = txt;
+}
+
+function updateTimerDisp() {
+  const mins = Math.floor(timerLeft / 60), secs = timerLeft % 60;
+  const disp = document.getElementById('timer-disp');
+  disp.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+  disp.classList.toggle('is-long', mins >= 100);
+  document.getElementById('timer-toggle').textContent = timerId ? '一時停止' : 'スタート';
+  document.body.classList.toggle('timer-running', !!timerId);
+  const ratio = timerBase > 0 ? Math.max(0, Math.min(1, timerLeft / timerBase)) : 0;
+  document.getElementById('timer-ring').style.strokeDashoffset = (804.25 * (1 - ratio)).toFixed(2);
+  updateStudyTotal();
+  updateTimerTempColor();
+}
+function setTimerMin(min) { clearInterval(timerId); timerId = null; timerBase = min * 60; timerLeft = timerBase; updateTimerDisp(); }
+function adjustTimer(deltaMin) {
+  const next = Math.max(60, Math.min(180 * 60, timerLeft + deltaMin * 60));
+  timerLeft = next;
+  if (!timerId || timerLeft > timerBase) timerBase = timerLeft;
+  updateTimerDisp();
+}
+function toggleTimer() {
+  if (timerId) { clearInterval(timerId); timerId = null; }
+  else {
+    if (timerLeft <= 0) timerLeft = timerBase;
+    timerId = setInterval(() => {
+      timerLeft--;
+      if (state.studyDate !== todayStr()) { state.studyDate = todayStr(); state.studySec = 0; }
+      state.studySec++;
+      if (state.studySec % 10 === 0) save();
+      if (timerLeft <= 0) {
+        clearInterval(timerId); timerId = null; save();
+        playSound('chime');
+        triggerShimmer(document.getElementById('timer-card-left'));
+        triggerShimmer(document.getElementById('timer-card-right'));
+        showToast('タイマー終了。お疲れ様でした');
+      }
+      updateTimerDisp();
+    }, 1000);
+  }
+  updateTimerDisp();
+}
+function resetTimer() { clearInterval(timerId); timerId = null; timerLeft = timerBase; updateTimerDisp(); }
+
+function updateSliderPos(progress) {
+  const track = document.getElementById('kiosk-track'), pill = document.getElementById('nav-pill-bg');
+  const bg0 = document.getElementById('bg-school'), bg1 = document.getElementById('bg-sanaru'), bg2 = document.getElementById('bg-timer');
+  const tabs = [document.getElementById('tab-0'), document.getElementById('tab-1'), document.getElementById('tab-2')];
+  const s = (state.animLevel !== undefined ? state.animLevel : 70) / 100;
+
+  const p = Math.max(-0.15, Math.min(2.15, progress));
+  track.style.transform = 'translateX(' + (-p * 33.333333) + '%)';
+
+  const cp = Math.max(0, Math.min(2, p));
+  if (cp <= 1) { bg0.style.opacity = 1 - cp; bg1.style.opacity = cp; bg2.style.opacity = 0; }
+  else { bg0.style.opacity = 0; bg1.style.opacity = 2 - cp; bg2.style.opacity = cp - 1; }
+
+  for (let i = 0; i < 3; i++) {
+    const stg = document.getElementById('stage-' + i);
+    const dist = Math.min(1, Math.abs(cp - i));
+    if (stg) { stg.style.opacity = (1 - 0.45 * s * dist).toFixed(2); }
+  }
+
+  const idx = Math.min(1, Math.floor(cp)), frac = cp - idx;
+  const a = tabs[idx], b = tabs[idx + 1];
+  const x0 = a.offsetLeft - 4, w0 = a.offsetWidth, x1 = b.offsetLeft - 4, w1 = b.offsetWidth;
+  pill.style.width = (w0 + (w1 - w0) * frac) + 'px';
+  pill.style.transform = 'translateX(' + (x0 + (x1 - x0) * frac) + 'px)';
+}
+
+function switchTab(idx, fromSwipe) {
+  const changed = curTab !== idx;
+  curTab = idx;
+  for (let i = 0; i < 3; i++) document.getElementById('tab-' + i).classList.toggle('active', i === idx);
+  const track = document.getElementById('kiosk-track'), pill = document.getElementById('nav-pill-bg');
+  const bgs = [document.getElementById('bg-school'), document.getElementById('bg-sanaru'), document.getElementById('bg-timer')];
+  const stgs = [document.getElementById('stage-0'), document.getElementById('stage-1'), document.getElementById('stage-2')];
+  [track, pill, ...bgs, ...stgs].forEach(el => { if (el) el.style.transition = ''; });
+  void track.offsetWidth;
+  updateSliderPos(idx);
+  if (fromSwipe && changed) playSound('swipe');
+  if (changed) triggerStagger(idx);
+}
+
+function onTouchStart(e) {
+  touchX = e.changedTouches[0].clientX; touchY = e.changedTouches[0].clientY;
+  dragDx = 0; dragAxis = null;
+  viewW = document.getElementById('view-kiosk').offsetWidth || window.innerWidth;
+}
+function onTouchMove(e) {
+  const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY;
+  if (!dragAxis) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    dragAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+  }
+  if (dragAxis !== 'x') return;
+  e.preventDefault();
+  dragDx = dx;
+  const track = document.getElementById('kiosk-track'), pill = document.getElementById('nav-pill-bg');
+  const bgs = [document.getElementById('bg-school'), document.getElementById('bg-sanaru'), document.getElementById('bg-timer')];
+  const stgs = [document.getElementById('stage-0'), document.getElementById('stage-1'), document.getElementById('stage-2')];
+  [track, pill, ...bgs, ...stgs].forEach(el => { if (el) el.style.transition = 'none'; });
+  let ratio = -dx / viewW;
+  if ((curTab === 0 && ratio < 0) || (curTab === 2 && ratio > 0)) ratio *= 0.24;
+  updateSliderPos(curTab + ratio);
+}
+function onTouchEnd(e) {
+  if (dragAxis !== 'x') { dragAxis = null; return; }
+  dragAxis = null;
+  const threshold = Math.min(80, viewW * 0.16);
+  let next = curTab;
+  if (dragDx < -threshold && curTab < 2) next = curTab + 1;
+  else if (dragDx > threshold && curTab > 0) next = curTab - 1;
+  switchTab(next, true);
+}
+
+function toggleEdit() {
+  isEdit = !isEdit;
+  document.getElementById('view-kiosk').classList.toggle('hidden', isEdit);
+  document.getElementById('gtv-nav').classList.toggle('hidden', isEdit);
+  document.getElementById('edit-hdr-title').classList.toggle('hidden', !isEdit);
+  document.getElementById('menu-btn').classList.toggle('hidden', isEdit);
+  document.getElementById('edit-view').classList.toggle('hidden', !isEdit);
+  if (isEdit) {
+    const rng = document.getElementById('edit-anim-range');
+    rng.value = state.animLevel !== undefined ? state.animLevel : 70;
+    applyAnimScale(rng.value);
+    document.getElementById('edit-tname').value = state.testName;
+    document.getElementById('edit-tdate').value = state.testDate;
+    document.getElementById('edit-autosaver').checked = state.autoSaver !== false;
+    document.getElementById('edit-hname').value = state.holidayName || '冬休み';
+    document.getElementById('edit-hmode').value = state.holidayMode || 'auto';
+    document.getElementById('edit-hstart').value = state.holidayStart || '';
+    document.getElementById('edit-hend').value = state.holidayEnd || '';
+    document.getElementById('edit-view').scrollTop = 0;
+    renderEditGrid(); renderKbd(); renderEditHolidayTasks(); renderEditHw(); renderEditImages(); renderEditSsImages();
+  } else {
+    requestAnimationFrame(() => updateSliderPos(curTab));
+  }
+}
+
+function renderEditGrid() {
+  let html = '<div></div>' + ['月','火','水','木','金'].map(d => '<div class="tt-ghdr">' + d + '</div>').join('');
+  for (let p = 0; p < 6; p++) {
+    html += '<div class="tt-ghdr">' + (p+1) + '</div>';
+    for (let d = 0; d < 5; d++) {
+      const sel = (d === selDay && p === selPer) ? 'sel' : '', val = state.timetable[d][p] || '';
+      html += '<div class="tt-cell ' + sel + '" onclick="selectCell(' + d + ',' + p + ')">' + esc(val) + '</div>';
+    }
+  }
+  document.getElementById('edit-tt-grid').innerHTML = html;
+}
+function renderKbd() { document.getElementById('subject-kbd').innerHTML = SUBS.map(s => '<button class="shimmer-host" onclick="inputSubject(\'' + s + '\')">' + s + '</button>').join(''); }
+function selectCell(d, p) { selDay = d; selPer = p; renderEditGrid(); }
+function inputSubject(sub) {
+  state.timetable[selDay][selPer] = (sub === '消去') ? '' : sub;
+  selPer++; if (selPer >= 6) { selPer = 0; selDay = (selDay + 1) % 5; }
+  renderEditGrid();
+}
+
+function renderEditHolidayTasks() {
+  document.getElementById('edit-ht-list').innerHTML = state.holidayTasks.map((t, i) =>
+    '<div class="hw-edit-row"><span><span class="hw-tag" style="' + subStyle(t.sub) + '">' + esc(SHORT_SUB[t.sub] || t.sub) + '</span> ' + esc(t.text) + '</span>' +
+    '<button class="del-btn" onclick="delHolidayTask(' + i + ')">削除</button></div>'
+  ).join('');
+}
+function addHolidayTask() {
+  const sub = document.getElementById('edit-ht-sub').value, inp = document.getElementById('edit-ht-txt'), text = inp.value.trim();
+  if (!text) return;
+  state.holidayTasks.push({ sub, text, done: false }); inp.value = ''; renderEditHolidayTasks();
+}
+function delHolidayTask(i) { state.holidayTasks.splice(i, 1); renderEditHolidayTasks(); }
+
+function renderEditHw() {
+  document.getElementById('edit-hw-list').innerHTML = state.homework.map((h, i) =>
+    '<div class="hw-edit-row"><span><span class="hw-tag" style="' + subStyle(h.sub) + '">' + esc(SHORT_SUB[h.sub] || h.sub) + '</span> ' + esc(h.text) + '</span>' +
+    '<button class="del-btn" onclick="delHw(' + i + ')">削除</button></div>'
+  ).join('');
+}
+function addHw() {
+  const sub = document.getElementById('edit-hw-sub').value, inp = document.getElementById('edit-hw-txt'), text = inp.value.trim();
+  if (!text) return;
+  state.homework.push({ sub, text, done: false }); inp.value = ''; renderEditHw();
+}
+function delHw(i) { state.homework.splice(i, 1); renderEditHw(); }
+
+function renderEditImages() {
+  const tLabel = t => t === 'school' ? '学校' : (t === 'sanaru' ? 'さなる' : '長期休み');
+  document.getElementById('edit-img-list').innerHTML = state.images.map((im, i) =>
+    '<div class="hw-edit-row"><div style="display:flex; align-items:center; gap:10px; min-width:0;">' +
+    '<img class="mini-thumb" src="' + im.data + '" alt=""><div style="min-width:0;">' +
+    '<div style="font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + esc(im.title) + '</div>' +
+    '<span class="hw-tag">' + tLabel(im.target) + '</span></div></div>' +
+    '<button class="del-btn" onclick="delImageCard(' + i + ')">削除</button></div>'
+  ).join('');
+}
+function addImageCard() {
+  const fileInp = document.getElementById('img-file'), file = fileInp.files[0];
+  if (!file) { showToast('画像ファイルを選択してください'); return; }
+  const target = document.getElementById('img-target').value, titleInp = document.getElementById('img-title');
+  const title = titleInp.value.trim() || '画像カード ' + (state.images.length + 1);
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const maxW = 800, w = img.width > maxW ? maxW : img.width, h = Math.round(img.height * (w / img.width));
+      const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+      state.images.push({ target, title, data: canvas.toDataURL('image/jpeg', 0.7) });
+      if (save()) { fileInp.value = ''; titleInp.value = ''; renderEditImages(); renderImages(); showToast('画像を追加しました'); }
+      else { state.images.pop(); }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function delImageCard(i) { state.images.splice(i, 1); save(); renderEditImages(); renderImages(); }
+
+function renderEditSsImages() {
+  const list = document.getElementById('edit-ss-img-list');
+  if (!list) return;
+  if (!state.ssImages.length) {
+    list.innerHTML = '<div style="color:var(--muted); font-size:0.9rem;">登録されたカスタム壁紙はありません（デフォルト風景を表示中）</div>';
+    return;
+  }
+  list.innerHTML = state.ssImages.map((data, i) =>
+    '<div class="hw-edit-row"><div style="display:flex; align-items:center; gap:10px; min-width:0;">' +
+    '<img class="mini-thumb" src="' + data + '" alt=""><div style="font-weight:700;">カスタム壁紙 ' + (i + 1) + '</div></div>' +
+    '<button class="del-btn" onclick="delScreensaverImage(' + i + ')">削除</button></div>'
+  ).join('');
+}
+function addScreensaverImage() {
+  const fileInp = document.getElementById('ss-file'), file = fileInp.files[0];
+  if (!file) { showToast('画像ファイルを選択してください'); return; }
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const maxW = 1280, w = img.width > maxW ? maxW : img.width, h = Math.round(img.height * (w / img.width));
+      const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+      state.ssImages.push(canvas.toDataURL('image/jpeg', 0.72));
+      if (save()) { fileInp.value = ''; renderEditSsImages(); showToast('カスタム壁紙を追加しました'); }
+      else { state.ssImages.pop(); }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function delScreensaverImage(i) {
+  state.ssImages.splice(i, 1);
+  save(); renderEditSsImages();
+  showToast('壁紙を削除しました');
+}
+
+function saveAndExit() {
+  state.animLevel = Number(document.getElementById('edit-anim-range').value);
+  state.testName = document.getElementById('edit-tname').value.trim() || 'テスト';
+  state.testDate = document.getElementById('edit-tdate').value;
+  state.autoSaver = document.getElementById('edit-autosaver').checked;
+  state.holidayName = document.getElementById('edit-hname').value.trim() || '長期休み';
+  state.holidayMode = document.getElementById('edit-hmode').value;
+  state.holidayStart = document.getElementById('edit-hstart').value;
+  state.holidayEnd = document.getElementById('edit-hend').value;
+  applyAnimScale(state.animLevel);
+  save(); tickClock(); renderSchoolView(); renderHw(); renderImages(); toggleEdit();
+  showToast('設定を保存しました');
+}
+
+function getActiveAmbList() {
+  return (state.ssImages && state.ssImages.length) ? state.ssImages : DEFAULT_AMB_PHOTOS;
+}
+
+function showAmbLayer(layerIdx, url) {
+  try {
+    const el = document.getElementById('amb-p' + layerIdx), other = document.getElementById('amb-p' + (1 - layerIdx));
+    if (!el) return;
+    el.classList.remove('show');
+    el.style.backgroundImage = 'url("' + url + '")';
+    void el.offsetWidth;
+    el.classList.add('show');
+    if (other) other.classList.remove('show');
+  } catch(e) {}
+}
+function nextAmbPhoto() {
+  try {
+    const list = getActiveAmbList();
+    photoIdx = (photoIdx + 1) % list.length;
+    const url = list[photoIdx], nextLayer = 1 - activeLayer;
+    const pre = new Image();
+    pre.onload = function() { activeLayer = nextLayer; showAmbLayer(nextLayer, url); };
+    pre.onerror = function() {};
+    pre.src = url;
+  } catch(e) {}
+}
+function startAmbSlide() {
+  if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
+  photoTimer = setInterval(nextAmbPhoto, 5000);
+}
+function openScreensaver() {
+  try {
+    saverOpenedAt = Date.now();
+    const el = document.getElementById('screensaver');
+    if (!el) return;
+    el.classList.add('active');
+    el.style.display = 'flex'; el.style.opacity = '1'; el.style.pointerEvents = 'auto';
+    const list = getActiveAmbList();
+    if (photoIdx >= list.length) photoIdx = 0;
+    const curEl = document.getElementById('amb-p' + activeLayer);
+    if (curEl && !curEl.style.backgroundImage) { showAmbLayer(activeLayer, list[photoIdx]); }
+    else if (curEl) { curEl.classList.remove('show'); void curEl.offsetWidth; curEl.classList.add('show'); }
+    updateFsIcon();
+    startAmbSlide();
+  } catch(e) { console.error(e); }
+}
+function closeScreensaver() {
+  try {
+    if (Date.now() - saverOpenedAt < 350) return;
+    enterFullscreenQuiet();
+    playSound('swipe');
+    const el = document.getElementById('screensaver');
+    if (!el) return;
+    el.classList.remove('active');
+    el.style.display = 'none'; el.style.opacity = '0'; el.style.pointerEvents = 'none';
+    if (photoTimer) { clearInterval(photoTimer); photoTimer = null; }
+    resetIdle();
+    requestAnimationFrame(() => { updateSliderPos(curTab); triggerStagger(curTab); });
+  } catch(e) { console.error(e); }
+}
+
+function getWeatherCategory() {
+  const code = (weatherCache && weatherCache.current) ? weatherCache.current.weather_code : 0;
+  if (code >= 95) return 'thunder';
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return code >= 65 || code === 82 ? 'heavyrain' : 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 2 && code <= 48) return 'cloudy';
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  if (mins >= 360 && mins < 960) return 'clear_day';
+  if (mins >= 960 && mins <= 1110) return 'clear_sunset';
+  return 'clear_night'; // 修正3: 19:00〜4:59 夜間
+}
+
+function getSunPosition(w, h) {
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const cat = getWeatherCategory();
+  if (cat === 'clear_day') {
+    const ratio = Math.max(0, Math.min(1, (mins - 360) / 600));
+    const sx = w * (0.12 + ratio * 0.76);
+    const sy = h * (0.34 - Math.sin(ratio * Math.PI) * 0.26);
+    return { x: sx, y: sy, type: 'day', ratio };
+  } else if (cat === 'clear_sunset') {
+    const ratio = Math.max(0, Math.min(1, (mins - 960) / 150));
+    const sx = w * (0.88 - ratio * 0.14);
+    const sy = h * (0.24 + ratio * 0.38);
+    return { x: sx, y: sy, type: 'sunset', ratio };
+  } else if (cat === 'clear_night') {
+    // 修正3: 月の軌道
+    let nightRatio = 0.5;
+    if (mins >= 1140) nightRatio = (mins - 1140) / 600; // 19:00〜24:00〜5:00
+    else if (mins < 300) nightRatio = (mins + 300) / 600;
+    const mx = w * (0.2 + nightRatio * 0.65);
+    const my = h * (0.35 - Math.sin(nightRatio * Math.PI) * 0.2);
+    return { x: mx, y: my, type: 'moon', ratio: nightRatio };
+  }
+  return { x: w * 0.85, y: h * 0.22, type: 'night', ratio: 0.5 };
+}
+
+function updateDynamicShadows() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const cat = getWeatherCategory();
+  const root = document.documentElement.style;
+  const s = (state.animLevel !== undefined ? state.animLevel : 70) / 100;
+
+  // 修正2 & 3: 光源連動シャドウの強調
+  if (cat === 'clear_day') {
+    const sun = getSunPosition(w, h);
+    const dx = (w * 0.5 - sun.x) / (w * 0.5);
+    const dy = (h * 0.65 - sun.y) / (h * 0.65);
+    const sx = Math.round(dx * 28 * s);
+    const sy = Math.round(Math.max(10, dy * 32 * s));
+    const blur = Math.round((32 + Math.abs(dx) * 14) * Math.max(0.4, s));
+    root.setProperty('--dyn-sx', sx + 'px');
+    root.setProperty('--dyn-sy', sy + 'px');
+    root.setProperty('--dyn-blur', blur + 'px');
+    root.setProperty('--dyn-salpha', (0.45 + Math.abs(dx) * 0.12).toFixed(2));
+  } else if (cat === 'clear_sunset') {
+    const sun = getSunPosition(w, h);
+    const dx = (w * 0.5 - sun.x) / (w * 0.5);
+    const sx = Math.round(dx * 42 * s);
+    const sy = Math.round(34 * s);
+    root.setProperty('--dyn-sx', sx + 'px');
+    root.setProperty('--dyn-sy', sy + 'px');
+    root.setProperty('--dyn-blur', Math.round(46 * Math.max(0.4, s)) + 'px');
+    root.setProperty('--dyn-salpha', '0.58');
+  } else if (cat === 'clear_night') {
+    // 修正3: 月光の柔らかな影
+    const moon = getSunPosition(w, h);
+    const dx = (w * 0.5 - moon.x) / (w * 0.5);
+    const sx = Math.round(dx * 16 * s);
+    const sy = Math.round(18 * s);
+    root.setProperty('--dyn-sx', sx + 'px');
+    root.setProperty('--dyn-sy', sy + 'px');
+    root.setProperty('--dyn-blur', Math.round(36 * Math.max(0.4, s)) + 'px');
+    root.setProperty('--dyn-salpha', '0.42');
+  } else {
+    root.setProperty('--dyn-sx', '0px');
+    root.setProperty('--dyn-sy', Math.round(10 * Math.max(0.3, s)) + 'px');
+    root.setProperty('--dyn-blur', Math.round(30 * Math.max(0.4, s)) + 'px');
+    root.setProperty('--dyn-salpha', '0.34');
+  }
+}
+
+function initFxCanvas() {
+  fxCanvas = document.getElementById('fx-canvas');
+  if (!fxCanvas) return;
+  fxCtx = fxCanvas.getContext('2d');
+  resizeFxCanvas();
+  window.addEventListener('resize', resizeFxCanvas);
+}
+function resizeFxCanvas() {
+  if (!fxCanvas) return;
+  fxCanvas.width = window.innerWidth;
+  fxCanvas.height = window.innerHeight;
+}
+
+function collectSplashTops() {
+  const tops = [];
+  document.querySelectorAll('.tt-card, .hw-card, .timer-left, .timer-right, .main-hdr').forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      tops.push({ x1: r.left, x2: r.right, y: r.top });
+    }
+  });
+  return tops;
+}
+
+function startFx() {
+  if (fxActive) return;
+  fxActive = true;
+  if (!fxCanvas) initFxCanvas();
+  fxCanvas.classList.add('active');
+  fxLastTs = performance.now();
+  fxParticles = []; fxSplashes = []; fxLightnings = []; fxClouds = []; fxStars = [];
+  fxFlash = 0;
+  loopFx(fxLastTs);
+}
+function stopFx() {
+  if (!fxActive) return;
+  fxActive = false;
+  if (fxCanvas) fxCanvas.classList.remove('active');
+  if (fxAnimFrame) { cancelAnimationFrame(fxAnimFrame); fxAnimFrame = null; }
+  if (fxCtx && fxCanvas) fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+}
+
+function drawFlareRays(ctx, x, y, radius, colorStops) {
+  const grad = ctx.createRadialGradient(x, y, 6, x, y, radius);
+  colorStops.forEach(st => grad.addColorStop(st[0], st[1]));
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+}
+
+function renderWeatherFx(dt, nowMs) {
+  if (!fxCtx || !fxCanvas) return;
+  const ctx = fxCtx, w = fxCanvas.width, h = fxCanvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const cat = getWeatherCategory();
+  updateDynamicShadows();
+
+  // 修正2: 晴れの日中（強いサンビーム・レンズフレア）
+  if (cat === 'clear_day') {
+    const sun = getSunPosition(w, h);
+    ctx.save();
+    // 画面全体への光の差し込みグラデーション
+    const skyG = ctx.createRadialGradient(sun.x, sun.y, 10, sun.x, sun.y, Math.max(w, h) * 1.1);
+    skyG.addColorStop(0, 'rgba(255, 251, 235, 0.45)');
+    skyG.addColorStop(0.35, 'rgba(254, 240, 138, 0.22)');
+    skyG.addColorStop(0.7, 'rgba(56, 189, 248, 0.12)');
+    skyG.addColorStop(1, 'transparent');
+    ctx.fillStyle = skyG;
+    ctx.fillRect(0, 0, w, h);
+
+    // 太陽コア
+    drawFlareRays(ctx, sun.x, sun.y, 70, [
+      [0, '#ffffff'],
+      [0.3, 'rgba(255, 255, 255, 0.95)'],
+      [0.6, 'rgba(254, 240, 138, 0.6)'],
+      [1, 'transparent']
+    ]);
+
+    // ゴッドレイ（放射状の光条）
+    ctx.lineWidth = 3;
+    const rayCount = 14;
+    for (let r = 0; r < rayCount; r++) {
+      const angle = (r / rayCount) * Math.PI * 2 + (nowMs * 0.0001);
+      const rayLen = Math.max(w, h) * (0.65 + (r % 3) * 0.15);
+      const g = ctx.createLinearGradient(sun.x, sun.y, sun.x + Math.cos(angle) * rayLen, sun.y + Math.sin(angle) * rayLen);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+      g.addColorStop(0.3, 'rgba(254, 240, 138, 0.2)');
+      g.addColorStop(1, 'transparent');
+      ctx.strokeStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(sun.x, sun.y);
+      ctx.lineTo(sun.x + Math.cos(angle) * rayLen, sun.y + Math.sin(angle) * rayLen);
+      ctx.stroke();
+    }
+
+    // レンズフレアゴースト
+    const cx = w * 0.5, cy = h * 0.5;
+    const flares = [
+      { d: 0.35, r: 24, c: 'rgba(254, 240, 138, 0.26)' },
+      { d: 0.65, r: 48, c: 'rgba(56, 189, 248, 0.22)' },
+      { d: 0.95, r: 18, c: 'rgba(255, 255, 255, 0.35)' },
+      { d: 1.35, r: 64, c: 'rgba(253, 224, 71, 0.18)' }
+    ];
+    flares.forEach(f => {
+      const fx = sun.x + (cx - sun.x) * f.d;
+      const fy = sun.y + (cy - sun.y) * f.d;
+      ctx.fillStyle = f.c;
+      ctx.beginPath(); ctx.arc(fx, fy, f.r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+  }
+  // 修正2: 夕日（ドラマチックなサンセットグロー）
+  else if (cat === 'clear_sunset') {
+    const sun = getSunPosition(w, h);
+    ctx.save();
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, 'rgba(244, 63, 94, 0.16)');
+    g.addColorStop(0.4, 'rgba(249, 115, 22, 0.26)');
+    g.addColorStop(0.85, 'rgba(120, 25, 10, 0.35)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+
+    // 巨大な夕日コア
+    drawFlareRays(ctx, sun.x, sun.y, 90, [
+      [0, '#fff7ed'],
+      [0.35, 'rgba(251, 146, 60, 0.95)'],
+      [0.7, 'rgba(225, 29, 72, 0.5)'],
+      [1, 'transparent']
+    ]);
+    // 夕日の広範囲ハロー
+    drawFlareRays(ctx, sun.x, sun.y, Math.min(w, h) * 0.95, [
+      [0, 'rgba(254, 215, 170, 0.5)'],
+      [0.3, 'rgba(249, 115, 22, 0.3)'],
+      [0.65, 'rgba(225, 29, 72, 0.16)'],
+      [1, 'transparent']
+    ]);
+    ctx.restore();
+  }
+  // 修正3: 夜間（月と星空エフェクト）
+  else if (cat === 'clear_night') {
+    ctx.save();
+    // 星空
+    if (fxStars.length < 75) {
+      for (let i = 0; i < 75; i++) {
+        fxStars.push({
+          x: Math.random() * w,
+          y: Math.random() * h * 0.85,
+          r: 0.8 + Math.random() * 2.0,
+          phase: Math.random() * 6.28,
+          speed: 0.8 + Math.random() * 2.0
+        });
+      }
+    }
+    fxStars.forEach(s => {
+      s.phase += dt * s.speed;
+      const alpha = 0.3 + Math.sin(s.phase) * 0.35;
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + Math.max(0.08, alpha).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 月の位置
+    const moon = getSunPosition(w, h);
+    // 月光ハロー
+    drawFlareRays(ctx, moon.x, moon.y, 160, [
+      [0, 'rgba(224, 242, 254, 0.45)'],
+      [0.4, 'rgba(186, 230, 253, 0.22)'],
+      [0.75, 'rgba(125, 211, 252, 0.08)'],
+      [1, 'transparent']
+    ]);
+
+    // 月本体（半径 34px）
+    const mr = 34;
+    const moonGrad = ctx.createRadialGradient(moon.x - 8, moon.y - 8, 4, moon.x, moon.y, mr);
+    moonGrad.addColorStop(0, '#ffffff');
+    moonGrad.addColorStop(0.7, '#f1f5f9');
+    moonGrad.addColorStop(1, '#cbd5e1');
+    ctx.fillStyle = moonGrad;
+    ctx.shadowColor = 'rgba(224, 242, 254, 0.8)';
+    ctx.shadowBlur = 24;
+    ctx.beginPath(); ctx.arc(moon.x, moon.y, mr, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // クレーターの陰影
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
+    const craters = [
+      { dx: -10, dy: -6, r: 7 },
+      { dx: 8, dy: -12, r: 5 },
+      { dx: 6, dy: 8, r: 9 },
+      { dx: -8, dy: 14, r: 6 },
+      { dx: -16, dy: 4, r: 4 }
+    ];
+    craters.forEach(c => {
+      ctx.beginPath();
+      ctx.arc(moon.x + c.dx, moon.y + c.dy, c.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+  // 修正2: 雨・大雨・雷雨（太く鮮やかな雨線＋大きなスプラッシュ＋迫力の雷）
+  else if (cat === 'rain' || cat === 'heavyrain' || cat === 'thunder') {
+    const isHeavy = (cat === 'heavyrain' || cat === 'thunder');
+    const targetCount = isHeavy ? 300 : 160;
+    const speedBase = isHeavy ? 1550 : 1050;
+    const wind = isHeavy ? 340 : 150;
+    const tops = collectSplashTops();
+
+    while (fxParticles.length < targetCount) {
+      fxParticles.push({
+        x: Math.random() * (w + 400) - 200,
+        y: Math.random() * -h,
+        len: isHeavy ? (28 + Math.random() * 22) : (18 + Math.random() * 16),
+        v: speedBase + Math.random() * 350,
+        alpha: isHeavy ? (0.6 + Math.random() * 0.35) : (0.45 + Math.random() * 0.35)
+      });
+    }
+
+    ctx.save();
+    // 修正2: 太い雨筋
+    ctx.lineWidth = isHeavy ? 2.4 : 1.7;
+    for (let i = fxParticles.length - 1; i >= 0; i--) {
+      const p = fxParticles[i];
+      p.x += wind * dt;
+      p.y += p.v * dt;
+
+      ctx.strokeStyle = 'rgba(224, 242, 254, ' + p.alpha + ')';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + (wind / p.v) * p.len, p.y + p.len);
+      ctx.stroke();
+
+      for (let k = 0; k < tops.length; k++) {
+        const top = tops[k];
+        if (p.x >= top.x1 && p.x <= top.x2 && p.y >= top.y - 8 && p.y <= top.y + 16) {
+          // 修正2: 大きく弾ける水滴
+          if (Math.random() < 0.6) {
+            const count = isHeavy ? 4 : 3;
+            for (let sp = 0; sp < count; sp++) {
+              fxSplashes.push({
+                x: p.x, y: top.y,
+                vx: (Math.random() - 0.5) * 220 + wind * 0.25,
+                vy: -(90 + Math.random() * 120),
+                life: 0.32, maxLife: 0.32,
+                r: 2.2 + Math.random() * 2.2
+              });
+            }
+          }
+          p.y = h + 100;
+          break;
+        }
+      }
+
+      if (p.y > h + 50 || p.x > w + 250) {
+        p.x = Math.random() * (w + 400) - 200;
+        p.y = Math.random() * -80;
+      }
+    }
+
+    // スプラッシュ描画
+    for (let i = fxSplashes.length - 1; i >= 0; i--) {
+      const sp = fxSplashes[i];
+      sp.life -= dt;
+      if (sp.life <= 0) { fxSplashes.splice(i, 1); continue; }
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 780 * dt;
+      const sa = (sp.life / sp.maxLife) * 0.95;
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + sa + ')';
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // 修正2: 雷雨の迫力ある閃光と稲妻
+    if (cat === 'thunder') {
+      if (fxFlash > 0) {
+        fxFlash -= dt * 2.2;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + Math.max(0, fxFlash).toFixed(2) + ')';
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+      if (Math.random() < 0.012 && fxLightnings.length === 0) {
+        fxFlash = 0.95;
+        const startX = w * (0.15 + Math.random() * 0.7);
+        const bolt = [];
+        let cx = startX, cy = 0;
+        bolt.push({ x: cx, y: cy });
+        while (cy < h * 0.9) {
+          cx += (Math.random() - 0.5) * 80;
+          cy += 20 + Math.random() * 45;
+          bolt.push({ x: cx, y: cy });
+        }
+        fxLightnings.push({ points: bolt, life: 0.22 });
+      }
+      for (let i = fxLightnings.length - 1; i >= 0; i--) {
+        const l = fxLightnings[i];
+        l.life -= dt;
+        if (l.life <= 0) { fxLightnings.splice(i, 1); continue; }
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, ' + (l.life / 0.22).toFixed(2) + ')';
+        ctx.lineWidth = 3.6;
+        ctx.shadowColor = 'rgba(147, 197, 253, 0.95)';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        l.points.forEach((pt, pidx) => {
+          if (pidx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+  else if (cat === 'snow') {
+    while (fxParticles.length < 130) {
+      fxParticles.push({
+        x: Math.random() * w,
+        y: Math.random() * -h,
+        r: 2.0 + Math.random() * 3.2,
+        vy: 55 + Math.random() * 75,
+        swing: Math.random() * 6.28,
+        swSpeed: 1.2 + Math.random() * 1.6
+      });
+    }
+    ctx.save();
+    for (let i = 0; i < fxParticles.length; i++) {
+      const p = fxParticles[i];
+      p.swing += p.swSpeed * dt;
+      p.x += Math.sin(p.swing) * 40 * dt;
+      p.y += p.vy * dt;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      if (p.y > h + 10) { p.y = -10; p.x = Math.random() * w; }
+    }
+    ctx.restore();
+  }
+  else if (cat === 'cloudy') {
+    ctx.save();
+    if (fxClouds.length < 6) {
+      for (let i = 0; i < 6; i++) {
+        fxClouds.push({
+          x: (i / 6) * w, y: h * (0.05 + Math.random() * 0.3),
+          vx: 14 + Math.random() * 22,
+          w: w * 0.48, h: 90 + Math.random() * 70
+        });
+      }
+    }
+    fxClouds.forEach(c => {
+      c.x += c.vx * dt;
+      if (c.x - c.w > w) c.x = -c.w;
+      const g = ctx.createRadialGradient(c.x, c.y, 10, c.x, c.y, c.w * 0.6);
+      g.addColorStop(0, 'rgba(148, 163, 184, 0.24)');
+      g.addColorStop(1, 'transparent');
+      ctx.fillStyle = g;
+      ctx.fillRect(c.x - c.w, c.y - c.h, c.w * 2, c.h * 2);
+    });
+    ctx.restore();
+  }
+}
+
+function loopFx(ts) {
+  if (!fxActive) return;
+  const dt = Math.min(0.06, (ts - fxLastTs) / 1000);
+  fxLastTs = ts;
+  renderWeatherFx(dt, ts);
+  fxAnimFrame = requestAnimationFrame(loopFx);
+}
+
+function resetIdle() {
+  if (fxActive) stopFx();
+  updateDynamicShadows();
+  clearTimeout(fxIdleTimer);
+  fxIdleTimer = setTimeout(startFx, 15000);
+
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+  idleTimer = setTimeout(openScreensaver, 180000);
+}
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+load(); tickClock();
+setInterval(() => { tickClock(); updateNotif(); }, 1000);
+setInterval(applyTheme, 60000);
+fetchWeather(false); setInterval(() => fetchWeather(false), 1800000);
+renderSchoolView(); renderHw(); renderImages(); updateTimerDisp(); updateFsIcon();
+initFxCanvas();
+if (state.autoSaver !== false) { openScreensaver(); } else { resetIdle(); }
+requestAnimationFrame(() => updateSliderPos(curTab));
+window.addEventListener('load', () => updateSliderPos(curTab));
+window.addEventListener('resize', () => { updateSliderPos(curTab); resizeFxCanvas(); });
+document.addEventListener('fullscreenchange', updateFsIcon);
+document.addEventListener('webkitfullscreenchange', updateFsIcon);
+document.addEventListener('pointerdown', handlePointerDown);
+document.addEventListener('keydown', resetIdle);
+</script>
+</body>
+</html>
